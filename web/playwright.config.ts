@@ -1,6 +1,3 @@
-import { mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { defineConfig } from '@playwright/test'
 
 const API_PORT = 8123
@@ -17,10 +14,11 @@ export default defineConfig({
   ],
   webServer: [
     {
-      command: `uv run uvicorn api.main:app --port ${API_PORT}`,
+      // Serves the API on a throwaway database, so these tests never touch your games.
+      command: `uv run python -m tests.database ${API_PORT}`,
       cwd: '..',
       url: `http://127.0.0.1:${API_PORT}/api/levels`,
-      env: { TRACEFLOOR_DATA_DIR: mkdtempSync(join(tmpdir(), 'tracefloor-e2e-')) },
+      gracefulShutdown: { signal: 'SIGTERM', timeout: 5000 },
     },
     {
       command: `npx vite --host 127.0.0.1 --port ${WEB_PORT} --strictPort`,

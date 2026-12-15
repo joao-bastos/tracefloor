@@ -77,6 +77,7 @@
     "pageNotFoundTitle": "Página não encontrada",
     "code": {
       "backend_unavailable": "O servidor da fábrica não está respondendo.",
+      "database_unavailable": "O banco de dados da fábrica não está respondendo.",
       "internal_error": "Algo deu errado no servidor.",
       "game_not_found": "Este jogo não existe ou foi apagado.",
       "game_finished": "Este jogo não tem mais turnos.",

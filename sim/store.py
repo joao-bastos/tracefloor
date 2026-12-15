@@ -1,17 +1,19 @@
-"""Game files: create one, open one, read its state."""
+"""Games in Postgres: create one, lock one to change it, read its state."""
 
-import os
 import re
 import secrets
-import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
-from pathlib import Path
 from typing import Any
+
+import psycopg
+from psycopg.rows import DictRow, dict_row
 
 from sim.levels import LEVEL_ORDER, LEVELS, Level
 
-SCHEMA = Path(__file__).with_name("schema.sql").read_text()
+type Connection = psycopg.Connection[DictRow]
+type Row = dict[str, Any]
+
 GAME_ID = re.compile(r"[a-f0-9]{12}")
 LINES = ("L1", "L2")
 STATIONS = (("FORM", "forming"), ("FLOW", "flowpack"), ("INSP", "inspection"))
@@ -34,111 +36,100 @@ class GameFinished(Exception):
     pass
 
 
+class DatabaseUnavailable(Exception):
+    pass
+
+
 class GameStore:
-    def __init__(self, data_dir: Path) -> None:
-        self.games_dir = data_dir / "games"
-        self.tmp_dir = data_dir / "tmp"
+    def __init__(self, database_url: str) -> None:
+        self.database_url = database_url
 
     def create(self, level_id: str, seed: int | None = None) -> str:
-        """Build the game in a temporary file and move it into place only when it is complete."""
+        """Record a new game in one transaction: it exists complete or not at all."""
         level = LEVELS.get(level_id)
         if level is None:
             raise (LevelNotAvailable if level_id in LEVEL_ORDER else LevelNotFound)(level_id)
-        self.games_dir.mkdir(parents=True, exist_ok=True)
-        self.tmp_dir.mkdir(parents=True, exist_ok=True)
         game_id = secrets.token_hex(6)
-        tmp_path = self.tmp_dir / f"{game_id}.sqlite"
-        try:
-            conn = sqlite3.connect(tmp_path)
-            try:
-                conn.executescript(SCHEMA)
-                _insert_level(conn, game_id, level, level.default_seed if seed is None else seed)
-                conn.commit()
-            finally:
-                conn.close()
-            os.replace(tmp_path, self.games_dir / f"{game_id}.sqlite")
-        finally:
-            tmp_path.unlink(missing_ok=True)
+        with self.connect() as conn:
+            _insert_level(conn, game_id, level, level.default_seed if seed is None else seed)
         return game_id
 
     @contextmanager
-    def connect(self, game_id: str) -> Iterator[sqlite3.Connection]:
-        """Open an existing game. Never creates a file: plain sqlite3.connect would."""
-        path = self.games_dir / f"{game_id}.sqlite"
-        if not GAME_ID.fullmatch(game_id) or not path.is_file():
-            raise GameNotFound(game_id)
-        conn = sqlite3.connect(
-            f"{path.resolve().as_uri()}?mode=rw", uri=True, timeout=10, isolation_level=None
-        )
+    def connect(self) -> Iterator[Connection]:
+        """One connection, one transaction: commits at the end, rolls back on any error."""
         try:
-            conn.row_factory = sqlite3.Row
-            conn.execute("PRAGMA foreign_keys = ON")
+            conn = psycopg.connect(
+                self.database_url,
+                row_factory=dict_row,
+                connect_timeout=5,
+                # Supabase's transaction pooler does not support prepared statements.
+                prepare_threshold=None,
+            )
+        except psycopg.OperationalError as error:
+            raise DatabaseUnavailable from error
+        with conn:
             yield conn
-        finally:
-            conn.close()
 
     @contextmanager
-    def write(self, game_id: str) -> Iterator[sqlite3.Connection]:
-        """One writer at a time: BEGIN IMMEDIATE takes the lock before anything is read."""
-        with self.connect(game_id) as conn:
-            conn.execute("BEGIN IMMEDIATE")
-            try:
-                yield conn
-            except BaseException:
-                conn.execute("ROLLBACK")
-                raise
-            conn.execute("COMMIT")
+    def write(self, game_id: str) -> Iterator[tuple[Connection, Row]]:
+        """Lock the game before reading anything else, so its writers go one at a time."""
+        with self.connect() as conn:
+            yield conn, _find_game(conn, game_id, "FOR UPDATE")
 
-    def state(self, game_id: str) -> dict[str, Any]:
-        with self.connect(game_id) as conn:
-            conn.execute("BEGIN")  # one snapshot for every query below
-            return read_state(conn)
+    def state(self, game_id: str) -> Row:
+        with self.connect() as conn:
+            # One snapshot for every query below, even if a shift ends in between.
+            conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            return read_state(conn, game_id)
 
 
-def read_state(conn: sqlite3.Connection) -> dict[str, Any]:
-    game = conn.execute("SELECT * FROM game").fetchone()
-    last = conn.execute("SELECT * FROM shifts ORDER BY number DESC LIMIT 1").fetchone()
+def _find_game(conn: Connection, game_id: str, lock: str = "") -> Row:
+    game = None
+    if GAME_ID.fullmatch(game_id):
+        game = conn.execute(
+            f"SELECT * FROM app.games WHERE game_id = %s {lock}", (game_id,)
+        ).fetchone()
+    if game is None:
+        raise GameNotFound(game_id)
+    return game
+
+
+def read_state(conn: Connection, game_id: str) -> Row:
+    game = _find_game(conn, game_id)
+    last = conn.execute(
+        "SELECT * FROM mes.shifts WHERE game_id = %s ORDER BY number DESC LIMIT 1", (game_id,)
+    ).fetchone()
     shift_id = last["shift_id"] if last else None
 
-    lines = []
-    for (line_id,) in conn.execute("SELECT line_id FROM lines ORDER BY line_id").fetchall():
-        metrics = conn.execute(
-            "SELECT * FROM shift_metrics WHERE line_id = ? AND shift_id = ?", (line_id, shift_id)
-        ).fetchone()
-        stations = conn.execute(
-            """SELECT s.station_id, s.kind, m.status, m.symptom,
-                      COALESCE(m.downtime_min, 0) AS downtime_min
-               FROM stations s
-               LEFT JOIN station_metrics m ON m.station_id = s.station_id AND m.shift_id = ?
-               WHERE s.line_id = ? ORDER BY s.position""",
-            (shift_id, line_id),
-        ).fetchall()
-        rates = ("oee", "availability", "performance", "quality", "scrap_rate")
-        lines.append(
-            {
-                "line_id": line_id,
-                **{name: metrics[name] if metrics else None for name in rates},
-                "produced": metrics["good_count"] if metrics else 0,
-                "stations": [dict(station) for station in stations],
-            }
-        )
+    lines = conn.execute(
+        """SELECT l.line_id, m.oee, m.availability, m.performance, m.quality, m.scrap_rate,
+                  COALESCE(m.good_count, 0) AS produced
+           FROM mes.lines l
+           LEFT JOIN mes.shift_metrics m
+                  ON m.game_id = l.game_id AND m.line_id = l.line_id AND m.shift_id = %s
+           WHERE l.game_id = %s ORDER BY l.line_id""",
+        (shift_id, game_id),
+    ).fetchall()
+    stations = conn.execute(
+        """SELECT s.line_id, s.station_id, s.kind, m.status, m.symptom,
+                  COALESCE(m.downtime_min, 0) AS downtime_min
+           FROM mes.stations s
+           LEFT JOIN mes.station_metrics m
+                  ON m.game_id = s.game_id AND m.station_id = s.station_id AND m.shift_id = %s
+           WHERE s.game_id = %s ORDER BY s.line_id, s.position""",
+        (shift_id, game_id),
+    ).fetchall()
+    for line in lines:
+        line["stations"] = [s for s in stations if s["line_id"] == line["line_id"]]
 
-    incidents = []
-    for row in conn.execute(
-        "SELECT * FROM incidents WHERE status = 'open' ORDER BY incident_id"
-    ).fetchall():
-        involved = conn.execute(
-            "SELECT station_id FROM incident_stations WHERE incident_id = ? ORDER BY station_id",
-            (row["incident_id"],),
-        ).fetchall()
-        incidents.append(
-            {
-                "incident_id": row["incident_id"],
-                "shift_id": row["shift_id"],
-                "station_ids": [station["station_id"] for station in involved],
-                "symptom": row["symptom"],
-            }
-        )
+    incidents = conn.execute(
+        """SELECT i.incident_id, i.shift_id, i.symptom,
+                  array_agg(s.station_id ORDER BY s.station_id) AS station_ids
+           FROM mes.incidents i JOIN mes.incident_stations s USING (game_id, incident_id)
+           WHERE i.game_id = %s AND i.status = 'open'
+           GROUP BY i.incident_id, i.shift_id, i.symptom ORDER BY i.incident_id""",
+        (game_id,),
+    ).fetchall()
 
     return {
         "game_id": game["game_id"],
@@ -155,42 +146,70 @@ def read_state(conn: sqlite3.Connection) -> dict[str, Any]:
     }
 
 
-def _insert_level(conn: sqlite3.Connection, game_id: str, level: Level, seed: int) -> None:
-    conn.execute(
-        "INSERT INTO game (game_id, level_id, seed, shift_count) VALUES (?, ?, ?, ?)",
-        (game_id, level.level_id, seed, level.shifts),
+def insert(conn: Connection, table: str, rows: list[Row]) -> None:
+    """Insert rows that share the same columns. Table and column names come from code only."""
+    if not rows:
+        return
+    columns = list(rows[0])
+    values = ", ".join(f"%({column})s" for column in columns)
+    with conn.cursor() as cursor:
+        cursor.executemany(f"INSERT INTO {table} ({', '.join(columns)}) VALUES ({values})", rows)
+
+
+def _insert_level(conn: Connection, game_id: str, level: Level, seed: int) -> None:
+    game = {"game_id": game_id}
+    insert(
+        conn,
+        "app.games",
+        [game | {"level_id": level.level_id, "seed": seed, "shift_count": level.shifts}],
     )
-    conn.executemany("INSERT INTO lines VALUES (?)", [(line_id,) for line_id in LINES])
-    conn.executemany(
-        "INSERT INTO stations VALUES (?, ?, ?, ?)",
+    insert(conn, "mes.lines", [game | {"line_id": line_id} for line_id in LINES])
+    insert(
+        conn,
+        "mes.stations",
         [
-            (f"{line_id}-{code}", line_id, kind, position)
+            game
+            | {
+                "station_id": f"{line_id}-{code}",
+                "line_id": line_id,
+                "kind": kind,
+                "position": position,
+            }
             for line_id in LINES
             for position, (code, kind) in enumerate(STATIONS, start=1)
         ],
     )
-    conn.executemany("INSERT INTO skus VALUES (?)", [(sku_id,) for sku_id in SKUS])
+    insert(conn, "mes.skus", [game | {"sku_id": sku_id} for sku_id in SKUS])
+
     positions = dict.fromkeys(LINES, 0)
+    orders = []
     for number, order in enumerate(level.orders, start=1):
         positions[order.line_id] += 1
-        conn.execute(
-            """INSERT INTO production_orders
-                   (order_id, line_id, sku_id, quantity, position, origin)
-               VALUES (?, ?, ?, ?, ?, 'level')""",
-            (
-                f"PO-{number:04d}",
-                order.line_id,
-                order.sku_id,
-                order.quantity,
-                positions[order.line_id],
-            ),
+        orders.append(
+            game
+            | {
+                "order_id": f"PO-{number:04d}",
+                "line_id": order.line_id,
+                "sku_id": order.sku_id,
+                "quantity": order.quantity,
+                "position": positions[order.line_id],
+                "origin": "level",
+            }
         )
-    conn.executemany(
-        """INSERT INTO material_lots
-               (lot_id, material, quantity, remaining, unit, received_order)
-           VALUES (?, ?, ?, ?, ?, ?)""",
+    insert(conn, "mes.production_orders", orders)
+    insert(
+        conn,
+        "mes.material_lots",
         [
-            (lot.lot_id, lot.material, lot.quantity, lot.quantity, lot.unit, number)
+            game
+            | {
+                "lot_id": lot.lot_id,
+                "material": lot.material,
+                "quantity": lot.quantity,
+                "remaining": lot.quantity,
+                "unit": lot.unit,
+                "received_order": number,
+            }
             for number, lot in enumerate(level.lots, start=1)
         ],
     )

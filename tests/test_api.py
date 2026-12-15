@@ -7,8 +7,17 @@ from api.main import create_app
 
 
 @pytest.fixture
-def client(tmp_path):
-    return TestClient(create_app(tmp_path), raise_server_exceptions=False)
+def client(database_url):
+    return TestClient(create_app(database_url), raise_server_exceptions=False)
+
+
+@pytest.fixture
+def count_games(store):
+    def count():
+        with store.connect() as conn:
+            return conn.execute("SELECT COUNT(*) AS total FROM app.games").fetchone()["total"]
+
+    return count
 
 
 def new_game(client, **body):
@@ -44,15 +53,17 @@ def test_levels(client):  # criterion 1
         assert (level["available"], level["shifts"], level["difficulty"]) == (False, None, None)
 
 
-def test_locked_level(client, tmp_path):  # criterion 3
+def test_locked_level(client, count_games):  # criterion 3
+    before = count_games()
     response = client.post("/api/games", json={"level_id": "dough_moisture"})
     assert_error(response, 422, "level_not_available")
-    assert not (tmp_path / "games").exists()
+    assert count_games() == before
 
 
-def test_new_game(client, tmp_path):  # criterion 2
+def test_new_game(client, count_games):  # criterion 2
+    before = count_games()
     game = new_game(client)
-    assert (tmp_path / "games" / f"{game['game_id']}.sqlite").is_file()
+    assert count_games() == before + 1
     assert (game["status"], game["day"], game["shift"]) == ("running", 1, None)
     assert game["open_incidents"] == []
     assert [line["line_id"] for line in game["lines"]] == ["L1", "L2"]
@@ -66,16 +77,18 @@ def test_invalid_seed(client, seed):  # criteria 2, 13
     assert_error(response, 422, "invalid_request")
 
 
-def test_unknown_level(client, tmp_path):  # criterion 3
+def test_unknown_level(client, count_games):  # criterion 3
+    before = count_games()
     assert_error(client.post("/api/games", json={"level_id": "nope"}), 422, "level_not_found")
-    assert not (tmp_path / "games").exists()
+    assert count_games() == before
 
 
 @pytest.mark.parametrize("game_id", ["abc", "0123456789ab", "ABCDEF012345", "0123456789ab%0A"])
-def test_unknown_game(client, tmp_path, game_id):  # criterion 10
+def test_unknown_game(client, count_games, game_id):  # criterion 10
+    before = count_games()
     assert_error(client.get(f"/api/games/{game_id}"), 404, "game_not_found")
     assert_error(client.post(f"/api/games/{game_id}/shifts"), 404, "game_not_found")
-    assert not (tmp_path / "games").exists()
+    assert count_games() == before
 
 
 def test_path_traversal_is_not_found(client):  # criterion 10
@@ -114,4 +127,11 @@ def test_unexpected_error_hides_the_details(client, monkeypatch):  # criterion 1
     monkeypatch.setattr("sim.store.GameStore.state", crash)
     response = client.get("/api/games/0123456789ab")
     assert_error(response, 500, "internal_error")
+    assert "secret" not in response.text
+
+
+def test_database_down():  # criterion 13
+    client = TestClient(create_app("postgresql://nobody:secret@127.0.0.1:1/none"))
+    response = client.get("/api/games/0123456789ab")
+    assert_error(response, 503, "database_unavailable")
     assert "secret" not in response.text

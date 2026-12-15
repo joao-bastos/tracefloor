@@ -1,7 +1,7 @@
-# Base — simulador, MES em SQLite, API e modo simples (sem IA)
+# Base — simulador, MES em Postgres, API e modo simples (sem IA)
 
 **Approved**: 2026-12-15 - user: "Aprovo"
-**Settled mid-build:** 2026-12-15 - user: "agora temos design" (`web/DESIGN.md`, exportado do Stitch); 2026-12-15 - user: "Sim, mostrar as 5" (a T0 mostra as 5 fases, 4 bloqueadas; critérios 1, 3 e 14)
+**Settled mid-build:** 2026-12-15 - user: "agora temos design" (`web/DESIGN.md`, exportado do Stitch); 2026-12-15 - user: "Sim, mostrar as 5" (a T0 mostra as 5 fases, 4 bloqueadas; critérios 1, 3 e 14); 2026-12-15 - user: "ja vamo adiantar as conexões com o supabase e com a vercel de uma vez" / "pode trocar" (SQLite vira Postgres, AD-013: door 5, Must never, critérios 2, 3, 10, 13 e 39; a rodada de quebra foi feita sobre o desenho com SQLite)
 **Review:** <escrito quando a revisão for enviada>
 **Fix pass:** <escrito quando a passada de correção for feita>
 **Break the plan:** round 1 - critical: 1, high: 5 - (C1) ordens carregadas só até o turno 3 deixavam o turno 4 sem produção e sem incidente: ordens carregadas cobrem os turnos 1–4 e não podem ser canceladas, linha `idle` entra na S1, critérios 8, 32, Q2; (H1) defeito preso ao turno ou ao lote: o `jam_seal` só acontece em linha que consome `LOT-FILM-0042`, FILM consumido em rolos por turno, nova linha em Must never, critérios 8, 33, 38; (H2) `hash()` do Python muda por processo: semente por SHA-256 e teste entre processos, critério 4; (H3) abrir o SQLite cria arquivo vazio e dá 500: `game_id` validado, abertura `mode=rw`, criação em arquivo temporário renomeado, critérios 10, 39; (H4) cancelar sem rota e com corrida: rota de cancelamento em `BEGIN IMMEDIATE`, critério 36; (H5) não há CI: as checagens entram em `npm run lint`, que roda antes de cada commit, critérios 25, 26
@@ -16,9 +16,9 @@ Quando isto entrar: o João abre o app, escolhe a fase do lote de filme defeituo
 
 | Must never | Mechanism | Criterion |
 | --- | --- | --- |
-| dois pedidos simultâneos corrompem um jogo (turno duplicado, ID repetido, turno além do último, ordem cancelada que já produziu) | avanço de turno, criação e cancelamento de ordem em transação `BEGIN IMMEDIATE` do SQLite; `UNIQUE` em `shifts.shift_id` e `production_orders.order_id` | 12, 31, 36 |
+| dois pedidos simultâneos corrompem um jogo (turno duplicado, ID repetido, turno além do último, ordem cancelada que já produziu) | avanço de turno, criação e cancelamento de ordem em transação que trava a linha do jogo (`SELECT ... FOR UPDATE`) antes de ler qualquer coisa; chaves primárias `(game_id, id)` | 12, 31, 36 |
 | o mesmo jogo (fase + semente + mesmas ações) dá resultados diferentes — os evals da próxima feature dependem disso | o motor sorteia só com um `random.Random` semeado pelo SHA-256 de fase, semente e turno, nunca com `hash()` (que muda por processo); nenhuma leitura de relógio ou de `random` global no motor; teste compara jogos rodados em dois processos | 4, 30 |
-| dados de um jogo aparecem em outro, ou um ID errado cria um jogo vazio | um arquivo SQLite por jogo (door 5); `game_id` validado (`^[a-f0-9]{12}$`) antes de virar caminho; arquivo existente aberto com `mode=rw` (nunca cria); jogo novo montado em arquivo temporário e renomeado só quando completo | 10, 39 |
+| dados de um jogo aparecem em outro, ou um ID errado cria um jogo vazio | `game_id` em toda chave primária e estrangeira do MES (door 5): o banco recusa uma linha que aponte para outro jogo; `game_id` validado (`^[a-f0-9]{12}$`) antes da consulta; jogo novo gravado numa transação só | 10, 39 |
 | os dados do MES contradizem a causa plantada (sintoma numa linha que não usou o lote ruim) — os gabaritos dos evals dependem disso | o `jam_seal` da fase é gerado pelo consumo de `LOT-FILM-0042`, nunca pelo número do turno; teste confere que toda parada `jam_seal` tem consumo desse lote na mesma linha e turno | 38 |
 | um número de OEE errado ou impossível na tela (divisão por zero, OEE > 1) | fórmula numa função pura testada; `planned_time = 0` dá `null`; `performance` limitada a 1 | 6 |
 | uma ordem inválida entra no plano (SKU ou linha inexistente, quantidade ≤ 0) ou muda um turno que já rodou | validação na camada `sim/` antes de gravar; ordens só entram no fim da fila da linha e só afetam turnos futuros | 27, 28, 29 |
@@ -31,7 +31,7 @@ None - nada fora da máquina é chamado: sem IA, sem serviço externo; o app rod
 
 Reaproveita os nomes e o schema MES do `docs/idea.md` §5 e os mesmos dados servem ao jogo agora e às ferramentas read-only da IA depois. As regras que mudam um resultado (status das estações, OEE, abertura de incidente, fila de ordens, consumo de lotes) rodam em funções Python puras em `sim/`, cobertas por `pytest`; `api/` só traduz HTTP e `web/` só mostra e traduz.
 
-1. `GET /api/levels`, `POST /api/games` → `api` (new) — valida a fase e cria o SQLite do jogo (door 5) com o schema MES (door 1) e o estado inicial da fase, vindo de `sim/levels` (new)
+1. `GET /api/levels`, `POST /api/games` → `api` (new) — valida a fase e grava o jogo no Postgres (door 5) com o schema MES (door 1) e o estado inicial da fase, vindo de `sim/levels` (new)
 2. `POST /api/games/{id}/shifts` → `sim/engine` (new) — roda um turno a partir de `(fase, semente, número do turno)` e das ordens da fila de cada linha; grava paradas, consumo de lotes, `shift_metrics`, status das estações e, se houver anormalidade, um `incidents`
 3. `POST /api/games/{id}/orders` → `sim/pcp` (new) — valida e põe a ordem no fim da fila da linha
 4. out: estado do jogo (contrato na `## Surface`, door 3 para erros); `web` (new) lê pelo cliente TypeScript gerado do OpenAPI (door 4) e mostra T0 Entrada, T1 Fábrica (modo simples) e PCP
@@ -44,7 +44,7 @@ flowchart LR
     API --> LV[sim/levels - new]
     API --> ENG[sim/engine - new]
     API --> PCP[sim/pcp - new]
-    LV -->|cria| DB[(SQLite do jogo - door 5)]
+    LV -->|cria| DB[(Postgres - door 5)]
     ENG -->|grava turno| DB
     PCP -->|grava ordem| DB
     API -->|4. estado do jogo / erro| W
@@ -78,7 +78,7 @@ erDiagram
     stations ||--o{ incident_stations : ""
 ```
 
-New: todas as entidades acima, num arquivo SQLite por jogo. One-way constraints: formato dos IDs (door 1), códigos de status (AD-003), `UNIQUE` em `shift_id`, `order_id`, `incident_id`.
+New: todas as entidades acima, num banco Postgres, com `game_id` em todas. One-way constraints: formato dos IDs (door 1), códigos de status (AD-003), chaves primárias `(game_id, id)`.
 
 ```mermaid
 stateDiagram-v2
@@ -118,7 +118,7 @@ Estado do jogo: `{game_id, level_id, seed, status, shift_count, shifts_run, day,
 | 2. Formato de erro da API (AD-003) | `{"error": {"code": "<snake_case>", "message": "<en>", "details": {}}}`, inclusive para erro de validação do FastAPI | `{"detail": ...}` padrão do FastAPI — sem código estável para o front traduzir |
 | 3. Contratos da API (AD-010) | modelos Pydantic expostos no OpenAPI; `web/src/api/schema.ts` gerado com `openapi-typescript`; `npm run check:api` falha se o arquivo gerado estiver desatualizado | tipos escritos à mão no front — divergem do back em silêncio |
 | 4. Stack (AD-007) | Python 3.14 por `uv` (`pyproject.toml`, `.python-version` = `3.14`), FastAPI, `pytest`, `ruff`; front em `web/` com React + Vite + TypeScript + Tailwind v4 + react-i18next + TanStack Query, Vitest e Playwright + `@axe-core/playwright`; Node 24 LTS fixado em `.nvmrc` (Q6) | Python 3.12 (só correções de segurança); Node 20 do sistema (fora de suporte) |
-| 5. Um arquivo SQLite por jogo (AD-008) | `data/games/<game_id>.sqlite`, `data/` no `.gitignore`; testes usam diretório temporário | um banco único com `game_id` em toda tabela — toda consulta precisaria filtrar por jogo, e um filtro esquecido mistura jogos |
+| 5. Um banco Postgres para todos os jogos (AD-013, substitui a AD-008) | `DATABASE_URL`; schema `app` (tabela `games`, com a fase) e schema `mes` (tabelas do MES), fora do `public`; chaves `(game_id, id)`; migrações em `supabase/migrations/`; local e testes com `supabase db start` (Docker ligado) | um arquivo SQLite por jogo — a Vercel não guarda arquivos entre execuções (https://vercel.com/docs/functions/runtimes, lido em 2026-12-15) |
 | 6. Layout do repositório | `sim/`, `api/`, `web/` na raiz (e `ai/` depois), como `docs/idea.md` §5; comandos: `uv run pytest`, `uv run ruff check`, `npm --prefix web run test`, `npm --prefix web run build`, `npm --prefix web run lint`, `npm --prefix web run e2e` | um pacote só misturando simulador e API — a IA vai importar `sim/` sem HTTP |
 
 - Nothing else in this change is hard to reverse
@@ -132,9 +132,9 @@ O João abre o app, começa a fase `film_lot_defect`, roda turnos e vê status, 
 **Acceptance Criteria**
 
 1. WHEN `GET /api/levels` é chamado THEN o sistema SHALL devolver `200` com as 5 fases na ordem `film_lot_defect`, `changeover_micro_stops`, `dough_moisture`, `external_power_outage`, `inconclusive_data`; só a primeira com `available: true`, `shifts: 6`, `difficulty: 1`, e as outras com `available: false` e os dois campos `null`
-2. WHEN `POST /api/games` recebe `{"level_id": "film_lot_defect"}` THEN o sistema SHALL devolver `201` com `game_id` de 12 caracteres hexadecimais, `status: "running"`, `day: 1`, `shift: null`, 2 linhas × 3 estações com `status: null`, `open_incidents: []`, e criar `data/games/<game_id>.sqlite`
+2. WHEN `POST /api/games` recebe `{"level_id": "film_lot_defect"}` THEN o sistema SHALL devolver `201` com `game_id` de 12 caracteres hexadecimais, `status: "running"`, `day: 1`, `shift: null`, 2 linhas × 3 estações com `status: null`, `open_incidents: []`, e gravar o jogo no banco
    - sem `seed` → semente padrão da fase; `seed: 7` → 7; `seed: "x"` → `422 invalid_request`
-3. IF `level_id` não existe THEN o sistema SHALL devolver `422 level_not_found` e não criar arquivo; fase bloqueada → `422 level_not_available`, também sem arquivo
+3. IF `level_id` não existe THEN o sistema SHALL devolver `422 level_not_found` e não criar jogo; fase bloqueada → `422 level_not_available`, também sem jogo
 4. WHEN dois jogos com a mesma fase e semente rodam os mesmos turnos com as mesmas ordens THEN o sistema SHALL produzir conteúdo idêntico em todas as tabelas do MES
    - mesma semente → idênticos, inclusive com os dois jogos rodados em processos Python diferentes; sementes 1 e 2 → produção diferente, e o problema plantado acontece no turno 4 nas duas
 5. WHEN um turno termina THEN o sistema SHALL definir o status de cada estação só pelo que aconteceu nesse turno: `idle` se a linha não teve ordem (critério 32), senão `stopped` se a parada `unplanned` somar ≥ 60 min, senão `alert` se somar ≥ 15 min ou o refugo da estação for ≥ 3%, senão `ok`
@@ -145,12 +145,12 @@ O João abre o app, começa a fase `film_lot_defect`, roda turnos e vê status, 
 8. WHEN a fase `film_lot_defect` roda só com as ordens carregadas THEN os turnos 1 a 3 SHALL terminar com as 6 estações `ok` e sem incidente, e o turno 4 SHALL ter `L1-FLOW` e `L2-FLOW` em `alert` ou `stopped` com `jam_seal`, num só incidente, porque as duas linhas consomem `LOT-FILM-0042` nesse turno
    - vale para a semente padrão e para as sementes 1 e 2; sem abrir o PCP
 9. The sistema SHALL gravar em `material_consumption` cada consumo de lote com ordem, linha, turno e quantidade, de modo que uma consulta pelo lote plantado devolva as ordens das duas linhas
-10. IF o `game_id` não existe ou não tem o formato THEN as rotas de jogo SHALL devolver `404 game_not_found` sem criar arquivo; dois jogos criados SHALL ter arquivos e estados independentes
-    - `GET /api/games/abc` → 404 e nenhum `abc.sqlite` criado; `GET /api/games/..%2Fetc` → 404
+10. IF o `game_id` não existe ou não tem o formato THEN as rotas de jogo SHALL devolver `404 game_not_found` sem criar jogo; dois jogos criados SHALL ter estados independentes, e o banco SHALL recusar uma linha de um jogo que aponte para registro de outro
+    - `GET /api/games/abc` → 404; `GET /api/games/..%2Fetc` → 404
 11. IF `POST /shifts` é chamado num jogo `finished` THEN o sistema SHALL devolver `409 game_finished` e não alterar o banco; o turno 6 SHALL deixar o jogo `finished`
 12. WHEN dois `POST /shifts` chegam ao mesmo jogo ao mesmo tempo THEN o sistema SHALL processá-los um depois do outro, cada um avançando exatamente um turno
     - jogo no turno 5 de 6, dois pedidos juntos → um devolve o turno 6, o outro `409 game_finished`
-13. The sistema SHALL emitir todo erro no formato da door 2, inclusive erro de validação do FastAPI (`422 invalid_request`) e erro inesperado (`500 internal_error`, sem stack trace na resposta)
+13. The sistema SHALL emitir todo erro no formato da door 2, inclusive erro de validação do FastAPI (`422 invalid_request`) e erro inesperado (`500 internal_error`, sem stack trace na resposta); banco fora do ar → `503 database_unavailable`
 14. WHEN o João abre o app sem jogo THEN o sistema SHALL mostrar a T0 Entrada com as 5 fases: a liberada com nome traduzido, turnos, dificuldade e o botão `Start`; as bloqueadas com nome, cadeado e sem botão; e o contador "1 / 5 available"; nunca uma tela em branco
 15. WHEN o João usa `Start` numa fase THEN o sistema SHALL criar o jogo, ir para `/games/<game_id>` e mostrar a T1 Fábrica no modo simples: 2 linhas × 3 estações em caixas, cada uma com ícone + texto + cor de status (cor só no anormal, tons neutros no normal, "Not started" antes do primeiro turno), OEE, A × P × Q e refugo por linha, e `Day 1 · Shift —`
 16. WHEN o João usa `Run shift` THEN o botão SHALL ficar desabilitado com indicação de progresso até a resposta, e a T1 SHALL mostrar o turno novo, os status, os números e o contador de dia/turno atualizados
@@ -166,7 +166,7 @@ O João abre o app, começa a fase `film_lot_defect`, roda turnos e vê status, 
 26. The tema SHALL vir de `web/src/styles/theme.css`, traduzido dos tokens de `web/DESIGN.md` exportado do Stitch (Q5), e `npm --prefix web run lint` SHALL falhar com cor hex fora desse arquivo
 38. The sistema SHALL gerar `jam_seal` na Flowpack de uma linha só no turno em que ela consome `LOT-FILM-0042`; nenhum outro lote FILM gera `jam_seal`
     - teste: para toda parada `jam_seal`, existe consumo de `LOT-FILM-0042` na mesma linha e turno
-39. IF o processo cai durante `POST /api/games` THEN nenhum arquivo incompleto SHALL ficar em `data/games/`: o jogo é montado em arquivo temporário e renomeado só quando completo
+39. IF o processo cai durante `POST /api/games` THEN nenhum jogo incompleto SHALL ficar no banco: o jogo é gravado numa transação só
 
 ### S2: Planejar ordens no PCP (P1)
 
@@ -187,7 +187,7 @@ No PCP o João vê a fila de ordens de cada linha e os lotes, planeja ordens par
     - fase `film_lot_defect`: `LOT-FILM-0039` a `0041` nos turnos 1 a 3, `LOT-FILM-0042` nas duas linhas no turno 4
 34. WHEN o João abre o PCP pela barra de cima THEN o sistema SHALL mostrar a fila de ordens por linha (ID, SKU, quantidade, produzido, status) e a tabela de lotes, com estado vazio "No orders planned" / "Nenhuma ordem planejada"
 35. WHEN o João preenche SKU, linha e quantidade e usa `Plan order` THEN o sistema SHALL mostrar a ordem nova no fim da fila daquela linha; erro de validação → mensagem traduzida junto do campo, sem perder o que foi digitado
-36. WHEN o João usa `Cancel` numa ordem `planned` criada no PCP THEN `POST .../orders/{order_id}/cancel` SHALL marcá-la `cancelled` e tirá-la da fila, na mesma transação `BEGIN IMMEDIATE` do avanço de turno; ordem carregada pela fase, `running`, `completed` ou `cancelled` → `409 order_not_cancellable`, e a tela não mostra `Cancel` para ela (Q4)
+36. WHEN o João usa `Cancel` numa ordem `planned` criada no PCP THEN `POST .../orders/{order_id}/cancel` SHALL marcá-la `cancelled` e tirá-la da fila, com a mesma trava do avanço de turno; ordem carregada pela fase, `running`, `completed` ou `cancelled` → `409 order_not_cancellable`, e a tela não mostra `Cancel` para ela (Q4)
     - cancelamento e `POST /shifts` juntos na mesma ordem → ou ela é cancelada antes do turno e não produz, ou o turno a produz e o cancelamento recebe `409`
 37. The PCP SHALL atender os critérios 20 a 24 (erro, idioma, 1440/390, axe, i18n)
 
@@ -211,7 +211,7 @@ No PCP o João vê a fila de ordens de cada linha e os lotes, planeja ordens par
 | Como o João participa | uma fatia por vez; ao fim de cada uma, explicação do que foi feito, por que e onde está no código; a próxima só começa quando o João disser que entendeu; regras de domínio são dele | recomendação aceita; objetivo de aprendizado | y |
 | Front junto desde a S1 | T0 + T1 no modo simples na S1 | recomendação aceita | y |
 | PCP | fase começa com ordens e lotes carregados; criar ordens é a S2 | recomendação aceita; nome "PCP" do João (AD-006) | y |
-| Stack | Python 3.14 + `uv` + FastAPI + SQLite por jogo | user: "Sim, 3.14" | y |
+| Stack | Python 3.14 + `uv` + FastAPI + Postgres (Supabase na nuvem, Docker no Mac) | user: "Sim, 3.14"; "pode trocar" | y |
 | Regras do jogo | uma fase (`film_lot_defect`), 6 turnos, problema no turno 4, `stopped` ≥ 60 min, `alert` ≥ 15 min ou refugo ≥ 3%, um incidente automático por turno anormal | recomendação aceita | y |
 | Ordens da fase e linha sem ordem | ordens carregadas cobrem turnos 1–4 e não podem ser canceladas; nos turnos 5–6 o João planeja no PCP; linha sem ordem fica `idle`, fora do tempo planejado, sem incidente | garante o incidente do turno 4 sem depender do PCP e dá sentido ao PCP depois dele; falta de demanda não é perda de OEE | y |
 | Alocação de lotes | automática, FIFO por material (FILM em rolos, 2 por lote), só leitura no PCP; alocação manual depois | garante que o cenário plantado aconteça e que o defeito venha do lote; diverge do `idea.md` ("aloca lotes") | y |
@@ -235,6 +235,7 @@ No PCP o João vê a fila de ordens de cada linha e os lotes, planeja ordens par
 
 | Source shows | Product shows | Confirmed |
 | --- | --- | --- |
+| `docs/idea.md`: schema MES em SQLite, Postgres opcional no futuro | Postgres desde a base | y - AD-013 |
 | `docs/frontend.md` T3 "Almoxarifado (ordens e lotes)" | ordens são planejadas no **PCP**; lotes aparecem no PCP como tabela | y - AD-006 |
 | `docs/idea.md` §3 item 1: "O usuário cria ordens de produção, aloca lotes de material" | lotes alocados automaticamente por FIFO na base | y - AD-011 |
 
@@ -243,5 +244,5 @@ No PCP o João vê a fila de ordens de cada linha e os lotes, planeja ordens par
 - `docs/idea.md` - binding - fábrica, SKUs, linhas, estações, materiais, cenário 1, schema MES inicial, arquitetura
 - `docs/frontend.md` - binding - modo simples primeiro, T0/T1/T3, estados (§2.3), i18n (§4.5), contrato via OpenAPI (§4.4), critério de pronto (§7)
 - `web/DESIGN.md` (2026-12-15) - binding - tokens e componentes do modo simples; os prints ficam no Stitch e são inspiração de layout (`docs/frontend.md` §8 item 4)
-- `.specs/STATE.md` AD-001 a AD-011
+- `.specs/STATE.md` AD-001 a AD-013
 - `.specs/features/backend-phase-1/plan.md` - non-binding - plano anterior, suspenso; a parte de IA volta na próxima feature

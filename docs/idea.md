@@ -68,7 +68,7 @@ Desacoplamento explícito para que os evals rodem *headless* em segundos, indepe
 
 ```text
 tracefloor/
-├── sim/     # Motor discreto determinístico (interativo ou headless) + SQLite MES
+├── sim/     # Motor discreto determinístico (interativo ou headless) + schema do MES
 ├── ai/      # Ferramentas read-only, agente de triagem, guardrails, RAG leve, MCP e evals
 ├── api/     # FastAPI: rotas do jogo e da triagem; contrato do dossiê em Pydantic exposto no OpenAPI
 ├── web/     # React (Vite + Tailwind + TS): modo simples primeiro, diorama depois (ver docs/frontend.md)
@@ -78,7 +78,7 @@ tracefloor/
 
 ### Componentes-chave
 
-- **Schema MES inicial (`sim/`, SQLite):**
+- **Schema MES inicial (Postgres):**
   - `lines`, `stations`, `shifts`, `production_orders`, `downtime_events`, `material_lots`, `material_consumption`, `shift_metrics`
 - **Ferramentas de domínio read-only (`ai/`):**
   - Exemplos iniciais: `get_line_downtime`, `get_production_orders`, `trace_material_lot` (e busca em SOPs).
@@ -102,15 +102,15 @@ tracefloor/
 
 | Camada | Itens |
 |---|---|
-| **Núcleo (essencial)** | Motor discreto determinístico, schema MES em SQLite, ferramentas read-only, triagem estruturada com guardrails e recusa segura, suíte de evals com gabarito, servidor MCP |
+| **Núcleo (essencial)** | Motor discreto determinístico, schema MES em Postgres, ferramentas read-only, triagem estruturada com guardrails e recusa segura, suíte de evals com gabarito, servidor MCP |
 | **Leve (apoio)** | Modo simples (fluxograma de caixinhas) + loop de decisão humana, RAG leve sobre SOPs com citação obrigatória; depois a fábrica-diorama gamificada por cima |
-| **v2 / Futuro (opcional)** | Módulo **batch** (masseira, recheio e forno contínuo gerando `DOUGH`/`FILL`), OPC UA simulado (`asyncua` com `read_live_tags`), Postgres, deploy público com limite de uso |
+| **v2 / Futuro (opcional)** | Módulo **batch** (masseira, recheio e forno contínuo gerando `DOUGH`/`FILL`), OPC UA simulado (`asyncua` com `read_live_tags`), deploy público com limite de uso |
 
 ---
 
 ## 7. Stack Inicial Cogitada
 
-- **Backend & Simulação:** Python, SQLite (Postgres opcional no futuro), FastAPI, pytest, Docker (`docker compose up`)
+- **Backend & Simulação:** Python, Postgres (Supabase na nuvem, Docker no local), FastAPI, pytest, Docker (`docker compose up`)
 - **Frontend:** React + Vite + TypeScript + Tailwind, react-i18next (`en` base, `pt-BR`), tipos do dossiê gerados do OpenAPI. Detalhes em `docs/frontend.md`.
 - **IA & Agentes:** camada de LLM **independente de provedor** (adaptadores; modelo e provedor por configuração; embeddings também trocáveis), framework de agentes de mercado na refatoração (ex.: LangGraph ou Agent SDK), SDK de MCP em Python
 
@@ -118,7 +118,7 @@ tracefloor/
 
 ## 8. Fases de Evolução Planejadas
 
-1. **Fase 1 — Fundação jogável + 1º eval:** motor discreto + SQLite MES + API + modo simples mínimo + agente v1 read-only + 10 casos de eval + `SPEC.md` e `docs/workflow.md`.
+1. **Fase 1 — Fundação jogável + 1º eval:** motor discreto + MES em Postgres + API + modo simples mínimo + agente v1 read-only + 10 casos de eval + `SPEC.md` e `docs/workflow.md`.
 2. **Fase 2 — Evals robustos + decisão humana:** completar os 5 tipos de cenário, ampliar para 30–40 evals, fechar o loop de decisão humana na tela, reforçar guardrails e medir evolução de prompt/ferramentas. A fábrica-diorama entra por cima do modo simples quando o laço estiver estável.
 3. **Fase 3 — SOPs e RAG leve:** criar 8–10 SOPs sintéticos, busca com citação obrigatória e novos evals cruzando MES + SOP.
 4. **Fase 4 — Framework de agentes + MCP:** refatorar o agente para framework de mercado sem regressão nos evals, expor servidor MCP e instrumentar tokens/custo/latência/tool calls.

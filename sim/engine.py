@@ -6,13 +6,13 @@ Same level, seed, shift number and orders always give the same shift.
 import hashlib
 import math
 import random
-import sqlite3
 from dataclasses import dataclass
-from typing import Any
+from decimal import Decimal
+from typing import LiteralString
 
 from sim.levels import LEVELS, Level
 from sim.rules import Downtime, calculate_oee, dominant_symptom, station_status
-from sim.store import GameFinished, GameStore, read_state
+from sim.store import Connection, GameFinished, GameStore, Row, insert, read_state
 
 SHIFT_MINUTES = 480
 PACKS_PER_MINUTE = 100
@@ -42,33 +42,18 @@ class LineConditions:
     scrap_rates: dict[str, float]
 
 
-def run_shift(store: GameStore, game_id: str) -> dict[str, Any]:
+def run_shift(store: GameStore, game_id: str) -> Row:
     """Advance the game by exactly one shift and return its new state."""
-    with store.write(game_id) as conn:
-        game = conn.execute("SELECT * FROM game").fetchone()
+    with store.write(game_id) as (conn, game):
         if game["status"] == "finished":
             raise GameFinished(game_id)
-        level = LEVELS[game["level_id"]]
         number = game["shifts_run"] + 1
-        shift_id = _insert_shift(conn, number)
-
-        rng = shift_random(level.level_id, game["seed"], number)
-        abnormal: list[str] = []
-        abnormal_events: list[Downtime] = []
-        for (line_id,) in conn.execute("SELECT line_id FROM lines ORDER BY line_id").fetchall():
-            # Each line has its own generator, so one line's plan never changes the other's luck.
-            line_rng = random.Random(rng.getrandbits(64))
-            stations, events = _run_line(conn, level, shift_id, line_id, line_rng)
-            abnormal += stations
-            abnormal_events += events
-
-        if abnormal:
-            _open_incident(conn, shift_id, abnormal, dominant_symptom(abnormal_events))
+        _Shift(conn, game_id, LEVELS[game["level_id"]], number).run(game["seed"])
         conn.execute(
-            "UPDATE game SET shifts_run = ?, status = ?",
-            (number, "finished" if number == game["shift_count"] else "running"),
+            "UPDATE app.games SET shifts_run = %s, status = %s WHERE game_id = %s",
+            (number, "finished" if number == game["shift_count"] else "running", game_id),
         )
-        return read_state(conn)
+        return read_state(conn, game_id)
 
 
 def shift_random(level_id: str, seed: int, number: int) -> random.Random:
@@ -77,56 +62,245 @@ def shift_random(level_id: str, seed: int, number: int) -> random.Random:
     return random.Random(int.from_bytes(digest))
 
 
-def _run_line(
-    conn: sqlite3.Connection, level: Level, shift_id: str, line_id: str, rng: random.Random
-) -> tuple[list[str], list[Downtime]]:
-    """Run one line. Returns its abnormal stations and their stops."""
-    queue = conn.execute(
-        """SELECT * FROM production_orders
-           WHERE line_id = ? AND status IN ('planned', 'running') ORDER BY position""",
-        (line_id,),
-    ).fetchall()
-    if not queue:
-        _record_idle(conn, shift_id, line_id)
-        return [], []
+class _Shift:
+    """One shift of one game. Every query and every row carries the game_id."""
 
-    film_lot = _next_lot(conn, "FILM")
-    conditions = _draw_conditions(
-        rng, line_id, film_is_bad=film_lot["lot_id"] == level.defective_film_lot
-    )
-    full_run = SHIFT_MINUTES - sum(stop.event.minutes for stop in conditions.stops)
-    packs_per_minute = PACKS_PER_MINUTE * conditions.speed
+    def __init__(self, conn: Connection, game_id: str, level: Level, number: int) -> None:
+        day, index = divmod(number - 1, len(SHIFT_NAMES))
+        self.conn = conn
+        self.game_id = game_id
+        self.level = level
+        self.number = number
+        self.day = day + 1
+        self.name = SHIFT_NAMES[index]
+        self.shift_id = f"D{self.day:03d}-{self.name}"
 
-    # The line stops when the shift ends or when its queue is done, whichever comes first.
-    wanted = sum(order["quantity"] - order["produced"] for order in queue)
-    total = math.floor(full_run * packs_per_minute)
-    scrap = _scrap(total, conditions)
-    good = total - sum(scrap.values())
-    if good > wanted:
-        good = wanted
-        scrap = _scrap(good, conditions)
-        total = good + sum(scrap.values())
-    run_time = total / packs_per_minute
+    def run(self, seed: int) -> None:
+        self._insert(
+            "mes.shifts",
+            [{"number": self.number, "day": self.day, "shift": self.name}],
+        )
+        rng = shift_random(self.level.level_id, seed, self.number)
+        abnormal: list[str] = []
+        abnormal_events: list[Downtime] = []
+        for line in self._all("SELECT line_id FROM mes.lines WHERE game_id = %s ORDER BY line_id"):
+            # Each line has its own generator, so one line's plan never changes the other's luck.
+            line_rng = random.Random(rng.getrandbits(64))
+            stations, events = self._run_line(line["line_id"], line_rng)
+            abnormal += stations
+            abnormal_events += events
+        if abnormal:
+            self._open_incident(abnormal, dominant_symptom(abnormal_events))
 
-    stops = [stop for stop in conditions.stops if stop.at < run_time]
-    events = [stop.event for stop in stops]
-    planned_time = run_time + sum(event.minutes for event in events)
+    def _run_line(self, line_id: str, rng: random.Random) -> tuple[list[str], list[Downtime]]:
+        """Run one line. Returns its abnormal stations and their stops."""
+        queue = self._all(
+            """SELECT * FROM mes.production_orders
+               WHERE game_id = %s AND line_id = %s AND status IN ('planned', 'running')
+               ORDER BY position""",
+            line_id,
+        )
+        if not queue:
+            self._record_idle(line_id)
+            return [], []
 
-    _record_stops(conn, shift_id, stops)
-    made = _fill_orders(conn, queue, good)
-    _consume_materials(conn, shift_id, line_id, film_lot["lot_id"], made, total)
-    _record_line(conn, shift_id, line_id, planned_time, run_time, total, good)
+        film_lot = self._next_lot("FILM")["lot_id"]
+        film_is_bad = film_lot == self.level.defective_film_lot
+        conditions = _draw_conditions(rng, line_id, film_is_bad)
+        full_run = SHIFT_MINUTES - sum(stop.event.minutes for stop in conditions.stops)
+        packs_per_minute = PACKS_PER_MINUTE * conditions.speed
 
-    abnormal = []
-    for station_id, scrap_count in scrap.items():
-        own = [event for event in events if event.station_id == station_id]
-        rate = scrap_count / total
-        status = station_status(own, rate, has_order=True)
-        symptom = dominant_symptom(own) if status != "ok" else None
-        _record_station(conn, shift_id, station_id, status, own, scrap_count, rate, symptom)
-        if status != "ok":
-            abnormal.append(station_id)
-    return abnormal, [event for event in events if event.station_id in abnormal]
+        # The line stops when the shift ends or when its queue is done, whichever comes first.
+        wanted = sum(order["quantity"] - order["produced"] for order in queue)
+        total = math.floor(full_run * packs_per_minute)
+        scrap = _scrap(total, conditions)
+        good = total - sum(scrap.values())
+        if good > wanted:
+            good = wanted
+            scrap = _scrap(good, conditions)
+            total = good + sum(scrap.values())
+        run_time = total / packs_per_minute
+
+        stops = [stop for stop in conditions.stops if stop.at < run_time]
+        events = [stop.event for stop in stops]
+        planned_time = run_time + sum(event.minutes for event in events)
+
+        self._record_stops(stops)
+        made = self._fill_orders(queue, good)
+        self._consume_materials(line_id, film_lot, made, total)
+        self._record_line(line_id, planned_time, run_time, total, good)
+
+        abnormal = []
+        rows = []
+        for station_id, scrap_count in scrap.items():
+            own = [event for event in events if event.station_id == station_id]
+            rate = scrap_count / total
+            status = station_status(own, rate, has_order=True)
+            if status != "ok":
+                abnormal.append(station_id)
+            rows.append(
+                {
+                    "station_id": station_id,
+                    "status": status,
+                    "downtime_min": sum(event.minutes for event in own),
+                    "scrap_count": scrap_count,
+                    "scrap_rate": round(rate, 4),
+                    "symptom": dominant_symptom(own) if status != "ok" else None,
+                }
+            )
+        self._insert("mes.station_metrics", rows)
+        return abnormal, [event for event in events if event.station_id in abnormal]
+
+    def _record_idle(self, line_id: str) -> None:
+        self._record_line(line_id, planned_time=0, run_time=0, total=0, good=0)
+        self._insert(
+            "mes.station_metrics",
+            [
+                {
+                    "station_id": f"{line_id}-{code}",
+                    "status": station_status([], 0, has_order=False),
+                    "downtime_min": 0,
+                    "scrap_count": 0,
+                    "scrap_rate": 0,
+                }
+                for code in MINOR_SYMPTOM
+            ],
+        )
+
+    def _record_line(
+        self, line_id: str, planned_time: float, run_time: float, total: int, good: int
+    ) -> None:
+        oee = calculate_oee(planned_time, run_time, total, good, 1 / PACKS_PER_MINUTE)
+        self._insert(
+            "mes.shift_metrics",
+            [
+                {
+                    "metric_id": f"SM-{self.shift_id}-{line_id}",
+                    "line_id": line_id,
+                    "planned_time": round(planned_time, 2),
+                    "run_time": round(run_time, 2),
+                    "total_count": total,
+                    "good_count": good,
+                    "availability": oee.availability,
+                    "performance": oee.performance,
+                    "quality": oee.quality,
+                    "oee": oee.oee,
+                    "scrap_rate": round((total - good) / total, 4) if total else None,
+                }
+            ],
+        )
+
+    def _record_stops(self, stops: list[Stop]) -> None:
+        first = self._count("mes.downtime_events") + 1
+        elapsed_stops = 0
+        rows = []
+        for number, stop in enumerate(stops, start=first):
+            event = stop.event
+            rows.append(
+                {
+                    "event_id": f"DT-{number:04d}",
+                    "station_id": event.station_id,
+                    "class": event.downtime_class,
+                    "symptom": event.symptom,
+                    "start_minute": int(stop.at) + elapsed_stops,
+                    "minutes": event.minutes,
+                }
+            )
+            elapsed_stops += event.minutes
+        self._insert("mes.downtime_events", rows)
+
+    def _fill_orders(self, queue: list[Row], good: int) -> list[tuple[str, int]]:
+        """Give the good packs to the orders, first in the queue first."""
+        made = []
+        for order in queue:
+            if good == 0:
+                break
+            packs = min(good, order["quantity"] - order["produced"])
+            produced = order["produced"] + packs
+            status = "completed" if produced == order["quantity"] else "running"
+            self.conn.execute(
+                """UPDATE mes.production_orders SET produced = %s, status = %s
+                   WHERE game_id = %s AND order_id = %s""",
+                (produced, status, self.game_id, order["order_id"]),
+            )
+            made.append((order["order_id"], packs))
+            good -= packs
+        return made
+
+    def _consume_materials(
+        self, line_id: str, film_lot: str, made: list[tuple[str, int]], total: int
+    ) -> None:
+        """Charge the material to the orders, scrap included, in proportion to their good packs."""
+        good = sum(packs for _, packs in made)
+        used: list[Row] = []
+        roll = Decimal(1)
+        for index, (order_id, packs) in enumerate(made, start=1):
+            # The last order takes what is left of the roll, so the shares always add up to one.
+            share = roll if index == len(made) else _decimal(packs / good)
+            roll -= share
+            used.append(self._take(line_id, order_id, film_lot, share))
+            for material, use in USE_PER_PACK.items():
+                needed = _decimal(total * packs / good * use)
+                while needed > 0:
+                    lot = self._next_lot(material)
+                    quantity = min(needed, lot["remaining"])
+                    used.append(self._take(line_id, order_id, lot["lot_id"], quantity))
+                    needed -= quantity
+        first = self._count("mes.material_consumption") + 1
+        self._insert(
+            "mes.material_consumption",
+            [{"number": number} | row for number, row in enumerate(used, start=first)],
+        )
+
+    def _next_lot(self, material: str) -> Row:
+        """FIFO: the oldest lot of the material that still has stock."""
+        lots = self._all(
+            """SELECT * FROM mes.material_lots
+               WHERE game_id = %s AND material = %s AND remaining > 0
+               ORDER BY received_order LIMIT 1""",
+            material,
+        )
+        if not lots:
+            raise RuntimeError(f"level has too little {material} for its shifts")
+        return lots[0]
+
+    def _take(self, line_id: str, order_id: str, lot_id: str, quantity: Decimal) -> Row:
+        self.conn.execute(
+            """UPDATE mes.material_lots
+               SET remaining = remaining - %(quantity)s,
+                   status = CASE WHEN remaining = %(quantity)s THEN 'consumed' ELSE 'in_use' END
+               WHERE game_id = %(game_id)s AND lot_id = %(lot_id)s""",
+            {"quantity": quantity, "game_id": self.game_id, "lot_id": lot_id},
+        )
+        return {"line_id": line_id, "order_id": order_id, "lot_id": lot_id, "quantity": quantity}
+
+    def _open_incident(self, station_ids: list[str], symptom: str) -> None:
+        incident_id = f"INC-{self._count('mes.incidents') + 1:04d}"
+        self._insert("mes.incidents", [{"incident_id": incident_id, "symptom": symptom}])
+        insert(
+            self.conn,
+            "mes.incident_stations",
+            [
+                {"game_id": self.game_id, "incident_id": incident_id, "station_id": station_id}
+                for station_id in station_ids
+            ],
+        )
+
+    def _insert(self, table: str, rows: list[Row]) -> None:
+        keys = {"game_id": self.game_id, "shift_id": self.shift_id}
+        insert(self.conn, table, [keys | row for row in rows])
+
+    def _all(self, query: LiteralString, *params: object) -> list[Row]:
+        """Rows of this game: the query's first parameter is always the game_id."""
+        return self.conn.execute(query, (self.game_id, *params)).fetchall()
+
+    def _count(self, table: str) -> int:
+        query = f"SELECT COUNT(*) AS total FROM {table} WHERE game_id = %s"
+        return self.conn.execute(query, (self.game_id,)).fetchone()["total"]
+
+
+def _decimal(value: float) -> Decimal:
+    return Decimal(str(round(value, 4)))
 
 
 def _draw_conditions(rng: random.Random, line_id: str, film_is_bad: bool) -> LineConditions:
@@ -151,203 +325,3 @@ def _draw_conditions(rng: random.Random, line_id: str, film_is_bad: bool) -> Lin
 
 def _scrap(packs: int, conditions: LineConditions) -> dict[str, int]:
     return {station: round(packs * rate) for station, rate in conditions.scrap_rates.items()}
-
-
-def _insert_shift(conn: sqlite3.Connection, number: int) -> str:
-    day, index = divmod(number - 1, len(SHIFT_NAMES))
-    shift_id = f"D{day + 1:03d}-{SHIFT_NAMES[index]}"
-    conn.execute(
-        "INSERT INTO shifts VALUES (?, ?, ?, ?)", (shift_id, number, day + 1, SHIFT_NAMES[index])
-    )
-    return shift_id
-
-
-def _record_idle(conn: sqlite3.Connection, shift_id: str, line_id: str) -> None:
-    _record_line(conn, shift_id, line_id, planned_time=0, run_time=0, total=0, good=0)
-    for code in MINOR_SYMPTOM:
-        status = station_status([], 0, has_order=False)
-        _record_station(conn, shift_id, f"{line_id}-{code}", status, [], 0, 0, None)
-
-
-def _record_line(
-    conn: sqlite3.Connection,
-    shift_id: str,
-    line_id: str,
-    planned_time: float,
-    run_time: float,
-    total: int,
-    good: int,
-) -> None:
-    oee = calculate_oee(planned_time, run_time, total, good, 1 / PACKS_PER_MINUTE)
-    conn.execute(
-        "INSERT INTO shift_metrics VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
-        (
-            f"SM-{shift_id}-{line_id}",
-            shift_id,
-            line_id,
-            round(planned_time, 2),
-            round(run_time, 2),
-            total,
-            good,
-            oee.availability,
-            oee.performance,
-            oee.quality,
-            oee.oee,
-            round((total - good) / total, 4) if total else None,
-        ),
-    )
-
-
-def _record_station(
-    conn: sqlite3.Connection,
-    shift_id: str,
-    station_id: str,
-    status: str,
-    events: list[Downtime],
-    scrap_count: int,
-    scrap_rate: float,
-    symptom: str | None,
-) -> None:
-    conn.execute(
-        "INSERT INTO station_metrics VALUES (?, ?, ?, ?, ?, ?, ?)",
-        (
-            shift_id,
-            station_id,
-            status,
-            sum(event.minutes for event in events),
-            scrap_count,
-            round(scrap_rate, 4),
-            symptom,
-        ),
-    )
-
-
-def _record_stops(conn: sqlite3.Connection, shift_id: str, stops: list[Stop]) -> None:
-    elapsed_stops = 0
-    number = _count(conn, "downtime_events")
-    for stop in stops:
-        number += 1
-        event = stop.event
-        conn.execute(
-            "INSERT INTO downtime_events VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (
-                f"DT-{number:04d}",
-                shift_id,
-                event.station_id,
-                event.downtime_class,
-                event.symptom,
-                int(stop.at) + elapsed_stops,
-                event.minutes,
-            ),
-        )
-        elapsed_stops += event.minutes
-
-
-def _fill_orders(
-    conn: sqlite3.Connection, queue: list[sqlite3.Row], good: int
-) -> list[tuple[str, int]]:
-    """Give the good packs to the orders, first in the queue first."""
-    made = []
-    for order in queue:
-        if good == 0:
-            break
-        packs = min(good, order["quantity"] - order["produced"])
-        produced = order["produced"] + packs
-        conn.execute(
-            "UPDATE production_orders SET produced = ?, status = ? WHERE order_id = ?",
-            (
-                produced,
-                "completed" if produced == order["quantity"] else "running",
-                order["order_id"],
-            ),
-        )
-        made.append((order["order_id"], packs))
-        good -= packs
-    return made
-
-
-def _consume_materials(
-    conn: sqlite3.Connection,
-    shift_id: str,
-    line_id: str,
-    film_lot_id: str,
-    made: list[tuple[str, int]],
-    total: int,
-) -> None:
-    """Charge the material to the orders, scrap included, in proportion to their good packs."""
-    good = sum(packs for _, packs in made)
-    for order_id, packs in made:
-        share = packs / good
-        _take(conn, shift_id, line_id, order_id, film_lot_id, round(share, 4))
-        for material, use in USE_PER_PACK.items():
-            needed = round(total * share * use, 3)
-            while needed > 0:
-                lot = _next_lot(conn, material)
-                quantity = min(needed, lot["remaining"])
-                _take(conn, shift_id, line_id, order_id, lot["lot_id"], quantity)
-                needed = round(needed - quantity, 3)
-    _close_roll(conn, film_lot_id)
-
-
-def _next_lot(conn: sqlite3.Connection, material: str) -> sqlite3.Row:
-    """FIFO: the oldest lot of the material that still has stock."""
-    lot = conn.execute(
-        """SELECT * FROM material_lots WHERE material = ? AND remaining > 0
-           ORDER BY received_order LIMIT 1""",
-        (material,),
-    ).fetchone()
-    if lot is None:
-        raise RuntimeError(f"level has too little {material} for its shifts")
-    return lot
-
-
-def _take(
-    conn: sqlite3.Connection,
-    shift_id: str,
-    line_id: str,
-    order_id: str,
-    lot_id: str,
-    quantity: float,
-) -> None:
-    conn.execute(
-        """INSERT INTO material_consumption (shift_id, line_id, order_id, lot_id, quantity)
-           VALUES (?, ?, ?, ?, ?)""",
-        (shift_id, line_id, order_id, lot_id, quantity),
-    )
-    conn.execute(
-        """UPDATE material_lots
-           SET remaining = MAX(0, ROUND(remaining - :quantity, 4)),
-               status = CASE WHEN ROUND(remaining - :quantity, 4) <= 0
-                             THEN 'consumed' ELSE 'in_use' END
-           WHERE lot_id = :lot_id""",
-        {"quantity": quantity, "lot_id": lot_id},
-    )
-
-
-def _close_roll(conn: sqlite3.Connection, film_lot_id: str) -> None:
-    """A line takes a whole roll, so drop the crumbs left by rounding the orders' shares."""
-    conn.execute(
-        """UPDATE material_lots
-           SET remaining = ROUND(remaining),
-               status = CASE WHEN ROUND(remaining) = 0 THEN 'consumed' ELSE 'in_use' END
-           WHERE lot_id = ?""",
-        (film_lot_id,),
-    )
-
-
-def _open_incident(
-    conn: sqlite3.Connection, shift_id: str, station_ids: list[str], symptom: str
-) -> None:
-    incident_id = f"INC-{_count(conn, 'incidents') + 1:04d}"
-    conn.execute(
-        "INSERT INTO incidents (incident_id, shift_id, symptom) VALUES (?, ?, ?)",
-        (incident_id, shift_id, symptom),
-    )
-    conn.executemany(
-        "INSERT INTO incident_stations VALUES (?, ?)",
-        [(incident_id, station_id) for station_id in station_ids],
-    )
-
-
-def _count(conn: sqlite3.Connection, table: str) -> int:
-    return conn.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
