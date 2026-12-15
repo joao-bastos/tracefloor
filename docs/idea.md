@@ -11,6 +11,13 @@
 
 Princípio central de escopo:
 - **Visualização é meio, não fim:** ~30% do esforço no simulador/interface e ~70% em ferramentas de domínio, guardrails, evals, MCP e documentação do workflow.
+- **Independente de provedor de IA:** o sistema é *plug and play* e não fica refém de nenhum provedor de LLM (decisão de 13/12/2026). Modelo e provedor são configuração; evals comparam modelos.
+
+**Decisões de 13/12/2026** (detalhes do front em [`docs/frontend.md`](frontend.md)):
+- Front em **React** (Vite + Tailwind + TypeScript), no lugar do "HTML/CSS leve".
+- Interface com **base em inglês e tradução para pt-BR**; o texto que a IA escreve no dossiê é **sempre em inglês**.
+- Simulador **gamificado e fácil de usar**, com a metáfora da **fábrica-diorama** e um **modo simples** (o fluxograma de caixinhas original). O **modo simples é construído primeiro**; o diorama vem depois, por cima, sem mudar rotas, dados nem ações.
+- **Modo replay:** sem chave de LLM configurada, a demo roda com dossiês gravados, com rótulo claro na tela.
 
 ---
 
@@ -36,10 +43,10 @@ Manufatura discreta preparada desde o modelo de dados para evoluir para manufatu
 Interface gamificada e leve para operar a planta e testar o agente na prática:
 
 1. O usuário cria ordens de produção, aloca lotes de material e avança **turno por turno** (`Rodar Turno`).
-2. Acompanha cada estação em uma tela simples de **fluxograma de caixinhas** (status verde / amarelo / vermelho para OK / alerta / parada, além de OEE e refugo).
+2. Acompanha cada estação no **modo simples** (o **fluxograma de caixinhas**: status por ícone + texto + cor para OK / alerta / parada, além de OEE e refugo) ou na **fábrica-diorama** (a mesma tela como maquete gamificada, com mascote inspetor, estrelas e conquistas). Ver `docs/frontend.md`.
 3. Quando um incidente dispara, aciona o **agente de triagem**, que consulta dados do MES (e SOPs) via ferramentas read-only e devolve um **dossiê estruturado** (causas prováveis, evidências com IDs reais, citações de SOP e nível de confiança).
 4. O usuário toma a **decisão humana** na interface (ex.: segregar lote, ajustar equipamento conforme SOP ou pedir checagem em campo) e observa o impacto no turno seguinte.
-5. Um placar acompanha o **OEE da planta** junto com **acurácia e custo da IA**.
+5. Um placar acompanha o **OEE da planta** junto com **acurácia e custo da IA**. Conquistas premiam o que os evals cobram (acertar a causa, não culpar máquina por causa externa, aceitar `insufficient_evidence` correto, zero ID inventado), cada uma com regra verificável no backend.
 
 ---
 
@@ -63,9 +70,10 @@ Desacoplamento explícito para que os evals rodem *headless* em segundos, indepe
 tracefloor/
 ├── sim/     # Motor discreto determinístico (interativo ou headless) + SQLite MES
 ├── ai/      # Ferramentas read-only, agente de triagem, guardrails, RAG leve, MCP e evals
-├── web/     # FastAPI + página HTML/CSS leve (fluxograma de caixinhas + decisão humana)
+├── api/     # FastAPI: rotas do jogo e da triagem; contrato do dossiê em Pydantic exposto no OpenAPI
+├── web/     # React (Vite + Tailwind + TS): modo simples primeiro, diorama depois (ver docs/frontend.md)
 ├── sops/    # 8–10 SOPs e guias de troubleshooting sintéticos
-└── docs/    # Ideia, SPEC.md, workflow.md e diário de decisões/erros
+└── docs/    # Ideia, frontend.md, SPEC.md, workflow.md e diário de decisões/erros
 ```
 
 ### Componentes-chave
@@ -95,7 +103,7 @@ tracefloor/
 | Camada | Itens |
 |---|---|
 | **Núcleo (essencial)** | Motor discreto determinístico, schema MES em SQLite, ferramentas read-only, triagem estruturada com guardrails e recusa segura, suíte de evals com gabarito, servidor MCP |
-| **Leve (apoio)** | Tela de fluxograma de caixinhas + loop de decisão humana, RAG leve sobre SOPs com citação obrigatória |
+| **Leve (apoio)** | Modo simples (fluxograma de caixinhas) + loop de decisão humana, RAG leve sobre SOPs com citação obrigatória; depois a fábrica-diorama gamificada por cima |
 | **v2 / Futuro (opcional)** | Módulo **batch** (masseira, recheio e forno contínuo gerando `DOUGH`/`FILL`), OPC UA simulado (`asyncua` com `read_live_tags`), Postgres, deploy público com limite de uso |
 
 ---
@@ -103,15 +111,15 @@ tracefloor/
 ## 7. Stack Inicial Cogitada
 
 - **Backend & Simulação:** Python, SQLite (Postgres opcional no futuro), FastAPI, pytest, Docker (`docker compose up`)
-- **Frontend:** HTML/CSS leve (1 página com fluxograma de caixinhas e controles de turno/decisão)
-- **IA & Agentes:** API Claude ou Gemini, framework de agentes de mercado na refatoração (ex.: LangGraph ou Agent SDK da Anthropic/OpenAI), SDK de MCP em Python
+- **Frontend:** React + Vite + TypeScript + Tailwind, react-i18next (`en` base, `pt-BR`), tipos do dossiê gerados do OpenAPI. Detalhes em `docs/frontend.md`.
+- **IA & Agentes:** camada de LLM **independente de provedor** (adaptadores; modelo e provedor por configuração; embeddings também trocáveis), framework de agentes de mercado na refatoração (ex.: LangGraph ou Agent SDK), SDK de MCP em Python
 
 ---
 
 ## 8. Fases de Evolução Planejadas
 
-1. **Fase 1 — Fundação jogável + 1º eval:** motor discreto + SQLite MES + fluxograma mínimo + agente v1 read-only + 10 casos de eval + `SPEC.md` e `docs/workflow.md`.
-2. **Fase 2 — Evals robustos + decisão humana:** completar os 5 tipos de cenário, ampliar para 30–40 evals, fechar o loop de decisão humana na tela, reforçar guardrails e medir evolução de prompt/ferramentas.
+1. **Fase 1 — Fundação jogável + 1º eval:** motor discreto + SQLite MES + API + modo simples mínimo + agente v1 read-only + 10 casos de eval + `SPEC.md` e `docs/workflow.md`.
+2. **Fase 2 — Evals robustos + decisão humana:** completar os 5 tipos de cenário, ampliar para 30–40 evals, fechar o loop de decisão humana na tela, reforçar guardrails e medir evolução de prompt/ferramentas. A fábrica-diorama entra por cima do modo simples quando o laço estiver estável.
 3. **Fase 3 — SOPs e RAG leve:** criar 8–10 SOPs sintéticos, busca com citação obrigatória e novos evals cruzando MES + SOP.
 4. **Fase 4 — Framework de agentes + MCP:** refatorar o agente para framework de mercado sem regressão nos evals, expor servidor MCP e instrumentar tokens/custo/latência/tool calls.
 5. **Fase 5 — Empacotamento e demo:** `docker compose up`, README completo com tabela de resultados dos evals e roteiro de demo.
@@ -125,6 +133,6 @@ Espaço para discutirmos e refinarmos antes de congelar a especificação:
 - [ ] **Mecânica do simulador/jogo:** quão determinístico vs. parametrizável (seeds) deve ser cada turno? Como a decisão humana (segregar lote, ajustar Flowpack, pedir checagem) altera os turnos seguintes?
 - [ ] **Critério de disparo de incidente:** o usuário pode acionar triagem em qualquer turno ou só quando alguma estação entra em alerta/parada (ou quando OEE/refugo passa de um limiar)?
 - [ ] **Contrato do dossiê de triagem:** quais campos exatos no JSON de saída (ex.: `root_cause_category`, `confidence`, `evidence_ids`, `sop_citations`, `recommended_actions`, `status: diagnosed | insufficient_evidence`)?
-- [ ] **Provedor de LLM & custo nos evals:** qual modelo principal para triagem e como manter a suíte de 30–40 evals rápida e barata de rodar repetidamente?
-- [ ] **Escopo da interface web:** HTMX / Alpine / vanilla JS + FastAPI ou templates Jinja + fetch simples?
+- [ ] **Modelo padrão & custo nos evals:** o sistema não depende de provedor (decidido); falta escolher o modelo padrão e como manter a suíte de 30–40 evals rápida e barata de rodar repetidamente.
+- [x] ~~**Escopo da interface web.**~~ Decidido em 13/12/2026: React, modo simples primeiro e diorama depois (`docs/frontend.md`).
 - [ ] **Definição de "workflow público" (`docs/workflow.md`):** como queremos estruturar o registro de decisões, erros da IA e métricas desde o início?
