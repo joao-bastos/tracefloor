@@ -1,7 +1,7 @@
 # Base — simulador, MES em SQLite, API e modo simples (sem IA)
 
 **Approved**: 2026-12-15 - user: "Aprovo"
-**Settled mid-build:** 2026-12-15 - user: "agora temos design" (`web/DESIGN.md`, exportado do Stitch)
+**Settled mid-build:** 2026-12-15 - user: "agora temos design" (`web/DESIGN.md`, exportado do Stitch); 2026-12-15 - user: "Sim, mostrar as 5" (a T0 mostra as 5 fases, 4 bloqueadas; critérios 1, 3 e 14)
 **Review:** <escrito quando a revisão for enviada>
 **Fix pass:** <escrito quando a passada de correção for feita>
 **Break the plan:** round 1 - critical: 1, high: 5 - (C1) ordens carregadas só até o turno 3 deixavam o turno 4 sem produção e sem incidente: ordens carregadas cobrem os turnos 1–4 e não podem ser canceladas, linha `idle` entra na S1, critérios 8, 32, Q2; (H1) defeito preso ao turno ou ao lote: o `jam_seal` só acontece em linha que consome `LOT-FILM-0042`, FILM consumido em rolos por turno, nova linha em Must never, critérios 8, 33, 38; (H2) `hash()` do Python muda por processo: semente por SHA-256 e teste entre processos, critério 4; (H3) abrir o SQLite cria arquivo vazio e dá 500: `game_id` validado, abertura `mode=rw`, criação em arquivo temporário renomeado, critérios 10, 39; (H4) cancelar sem rota e com corrida: rota de cancelamento em `BEGIN IMMEDIATE`, critério 36; (H5) não há CI: as checagens entram em `npm run lint`, que roda antes de cada commit, critérios 25, 26
@@ -99,8 +99,8 @@ Estação, por turno: `null` antes do primeiro turno, depois `ok` / `alert` / `s
 
 | Route | In | Out | Status | Who |
 | --- | --- | --- | --- | --- |
-| `GET /api/levels` | — | `[{level_id, shifts, difficulty}]` | `200` | anyone (app local, sem login) |
-| `POST /api/games` | `{level_id, seed?}` | estado do jogo | `201`, `422 level_not_found`, `422 invalid_request` | anyone |
+| `GET /api/levels` | — | `[{level_id, available, shifts, difficulty}]` (`shifts` e `difficulty` `null` na fase bloqueada) | `200` | anyone (app local, sem login) |
+| `POST /api/games` | `{level_id, seed?}` | estado do jogo | `201`, `422 level_not_found`, `422 level_not_available`, `422 invalid_request` | anyone |
 | `GET /api/games/{game_id}` | — | estado do jogo | `200`, `404 game_not_found` | anyone |
 | `POST /api/games/{game_id}/shifts` | — | estado do jogo depois do turno | `200`, `404 game_not_found`, `409 game_finished` | anyone |
 | `GET /api/games/{game_id}/orders` | — | `[{order_id, sku_id, line_id, quantity, produced, status, position}]` | `200`, `404 game_not_found` | anyone |
@@ -131,10 +131,10 @@ O João abre o app, começa a fase `film_lot_defect`, roda turnos e vê status, 
 
 **Acceptance Criteria**
 
-1. WHEN `GET /api/levels` é chamado THEN o sistema SHALL devolver `200` com `[{"level_id": "film_lot_defect", "shifts": 6, "difficulty": 1}]`
+1. WHEN `GET /api/levels` é chamado THEN o sistema SHALL devolver `200` com as 5 fases na ordem `film_lot_defect`, `changeover_micro_stops`, `dough_moisture`, `external_power_outage`, `inconclusive_data`; só a primeira com `available: true`, `shifts: 6`, `difficulty: 1`, e as outras com `available: false` e os dois campos `null`
 2. WHEN `POST /api/games` recebe `{"level_id": "film_lot_defect"}` THEN o sistema SHALL devolver `201` com `game_id` de 12 caracteres hexadecimais, `status: "running"`, `day: 1`, `shift: null`, 2 linhas × 3 estações com `status: null`, `open_incidents: []`, e criar `data/games/<game_id>.sqlite`
    - sem `seed` → semente padrão da fase; `seed: 7` → 7; `seed: "x"` → `422 invalid_request`
-3. IF `level_id` não existe THEN o sistema SHALL devolver `422 level_not_found` e não criar arquivo
+3. IF `level_id` não existe THEN o sistema SHALL devolver `422 level_not_found` e não criar arquivo; fase bloqueada → `422 level_not_available`, também sem arquivo
 4. WHEN dois jogos com a mesma fase e semente rodam os mesmos turnos com as mesmas ordens THEN o sistema SHALL produzir conteúdo idêntico em todas as tabelas do MES
    - mesma semente → idênticos, inclusive com os dois jogos rodados em processos Python diferentes; sementes 1 e 2 → produção diferente, e o problema plantado acontece no turno 4 nas duas
 5. WHEN um turno termina THEN o sistema SHALL definir o status de cada estação só pelo que aconteceu nesse turno: `idle` se a linha não teve ordem (critério 32), senão `stopped` se a parada `unplanned` somar ≥ 60 min, senão `alert` se somar ≥ 15 min ou o refugo da estação for ≥ 3%, senão `ok`
@@ -151,7 +151,7 @@ O João abre o app, começa a fase `film_lot_defect`, roda turnos e vê status, 
 12. WHEN dois `POST /shifts` chegam ao mesmo jogo ao mesmo tempo THEN o sistema SHALL processá-los um depois do outro, cada um avançando exatamente um turno
     - jogo no turno 5 de 6, dois pedidos juntos → um devolve o turno 6, o outro `409 game_finished`
 13. The sistema SHALL emitir todo erro no formato da door 2, inclusive erro de validação do FastAPI (`422 invalid_request`) e erro inesperado (`500 internal_error`, sem stack trace na resposta)
-14. WHEN o João abre o app sem jogo THEN o sistema SHALL mostrar a T0 Entrada com a lista de fases (nome traduzido, turnos, dificuldade) e o botão `Start`, nunca uma tela em branco
+14. WHEN o João abre o app sem jogo THEN o sistema SHALL mostrar a T0 Entrada com as 5 fases: a liberada com nome traduzido, turnos, dificuldade e o botão `Start`; as bloqueadas com nome, cadeado e sem botão; e o contador "1 / 5 available"; nunca uma tela em branco
 15. WHEN o João usa `Start` numa fase THEN o sistema SHALL criar o jogo, ir para `/games/<game_id>` e mostrar a T1 Fábrica no modo simples: 2 linhas × 3 estações em caixas, cada uma com ícone + texto + cor de status (cor só no anormal, tons neutros no normal, "Not started" antes do primeiro turno), OEE, A × P × Q e refugo por linha, e `Day 1 · Shift —`
 16. WHEN o João usa `Run shift` THEN o botão SHALL ficar desabilitado com indicação de progresso até a resposta, e a T1 SHALL mostrar o turno novo, os status, os números e o contador de dia/turno atualizados
 17. WHILE há incidente aberto the T1 SHALL mostrar o painel de incidentes com ID, turno, estações e sintoma traduzido (`jam_seal` → "Seal jam" / "Emperramento na selagem")
@@ -196,7 +196,7 @@ No PCP o João vê a fila de ordens de cada linha e os lotes, planeja ordens par
 | Excluded | Why |
 | --- | --- |
 | Qualquer IA: ferramentas read-only, triagem, dossiê, modelo local ou pago, evals | user: "por enquanto nao quero nem olhama nem modelo pago primeiro vamos estruturar a base"; próxima feature |
-| Outras fases (queda de energia, dados inconclusivos, cenários 2, 3 e 5) | base com um cenário; as outras entram com a IA, que precisa delas para os evals |
+| Outras fases (queda de energia, dados inconclusivos, cenários 2, 3 e 5) | base com um cenário jogável; as outras aparecem bloqueadas na T0 e entram com a IA, que precisa delas para os evals |
 | T2 Máquina, T4 Rastreio de lote, placar, conquistas | `docs/frontend.md` S3/S4; os dados já ficam gravados (critério 9) |
 | Decisão humana e fechar incidente | depende do dossiê da IA |
 | Diorama, mascote, tema escuro, som, animação | `docs/frontend.md` S5/S6: modo simples primeiro |

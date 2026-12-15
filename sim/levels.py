@@ -63,3 +63,12 @@ FILM_LOT_DEFECT = Level(
 )
 
 LEVELS = {level.level_id: level for level in (FILM_LOT_DEFECT,)}
+
+# The five planted scenarios of docs/idea.md, in game order. Those not in LEVELS are locked.
+LEVEL_ORDER = (
+    "film_lot_defect",
+    "changeover_micro_stops",
+    "dough_moisture",
+    "external_power_outage",
+    "inconclusive_data",
+)

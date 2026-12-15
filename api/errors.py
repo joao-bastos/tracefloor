@@ -8,12 +8,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
-from sim.store import GameFinished, GameNotFound, LevelNotFound
+from sim.store import GameFinished, GameNotFound, LevelNotAvailable, LevelNotFound
 
 logger = logging.getLogger(__name__)
 
 DOMAIN_ERRORS: dict[type[Exception], tuple[int, str, str]] = {
     LevelNotFound: (422, "level_not_found", "This level does not exist."),
+    LevelNotAvailable: (422, "level_not_available", "This level is still locked."),
     GameNotFound: (404, "game_not_found", "This game does not exist."),
     GameFinished: (409, "game_finished", "This game has no shifts left."),
 }

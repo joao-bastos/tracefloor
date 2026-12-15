@@ -8,7 +8,7 @@ from fastapi import FastAPI
 from api.errors import add_error_handlers
 from api.models import ErrorOut, GameCreate, GameOut, LevelOut
 from sim.engine import run_shift
-from sim.levels import LEVELS
+from sim.levels import LEVEL_ORDER, LEVELS
 from sim.store import GameStore
 
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
@@ -26,8 +26,13 @@ def create_app(data_dir: Path = DATA_DIR) -> FastAPI:
     @app.get("/api/levels", response_model=list[LevelOut])
     def list_levels() -> Any:
         return [
-            {"level_id": level.level_id, "shifts": level.shifts, "difficulty": level.difficulty}
-            for level in LEVELS.values()
+            {
+                "level_id": level_id,
+                "available": level is not None,
+                "shifts": level.shifts if level else None,
+                "difficulty": level.difficulty if level else None,
+            }
+            for level_id, level in ((level_id, LEVELS.get(level_id)) for level_id in LEVEL_ORDER)
         ]
 
     @app.post("/api/games", status_code=201, response_model=GameOut, responses=_errors(422))

@@ -27,7 +27,27 @@ def assert_error(response, status, code):
 def test_levels(client):  # criterion 1
     response = client.get("/api/levels")
     assert response.status_code == 200
-    assert response.json() == [{"level_id": "film_lot_defect", "shifts": 6, "difficulty": 1}]
+    first, *locked = response.json()
+    assert first == {
+        "level_id": "film_lot_defect",
+        "available": True,
+        "shifts": 6,
+        "difficulty": 1,
+    }
+    assert [level["level_id"] for level in locked] == [
+        "changeover_micro_stops",
+        "dough_moisture",
+        "external_power_outage",
+        "inconclusive_data",
+    ]
+    for level in locked:
+        assert (level["available"], level["shifts"], level["difficulty"]) == (False, None, None)
+
+
+def test_locked_level(client, tmp_path):  # criterion 3
+    response = client.post("/api/games", json={"level_id": "dough_moisture"})
+    assert_error(response, 422, "level_not_available")
+    assert not (tmp_path / "games").exists()
 
 
 def test_new_game(client, tmp_path):  # criterion 2

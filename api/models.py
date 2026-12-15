@@ -7,8 +7,9 @@ from pydantic import BaseModel, Field, StrictInt
 
 class LevelOut(BaseModel):
     level_id: str
-    shifts: int
-    difficulty: int
+    available: bool = Field(description="false while the level is locked")
+    shifts: int | None = Field(description="null while the level is locked")
+    difficulty: int | None = Field(description="null while the level is locked")
 
 
 class GameCreate(BaseModel):

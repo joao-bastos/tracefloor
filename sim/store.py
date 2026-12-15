@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any
 
-from sim.levels import LEVELS, Level
+from sim.levels import LEVEL_ORDER, LEVELS, Level
 
 SCHEMA = Path(__file__).with_name("schema.sql").read_text()
 GAME_ID = re.compile(r"[a-f0-9]{12}")
@@ -19,6 +19,10 @@ SKUS = ("SKU-CHOC", "SKU-MOR", "SKU-BAUN")
 
 
 class LevelNotFound(Exception):
+    pass
+
+
+class LevelNotAvailable(Exception):
     pass
 
 
@@ -39,7 +43,7 @@ class GameStore:
         """Build the game in a temporary file and move it into place only when it is complete."""
         level = LEVELS.get(level_id)
         if level is None:
-            raise LevelNotFound(level_id)
+            raise (LevelNotAvailable if level_id in LEVEL_ORDER else LevelNotFound)(level_id)
         self.games_dir.mkdir(parents=True, exist_ok=True)
         self.tmp_dir.mkdir(parents=True, exist_ok=True)
         game_id = secrets.token_hex(6)
