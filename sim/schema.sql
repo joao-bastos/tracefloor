@@ -1,6 +1,7 @@
 -- MES schema. One SQLite file holds exactly one game (AD-008).
--- The planted cause of a level is NOT stored here: whoever reads these tables, a person or
--- the future AI agent, has to find it from the evidence.
+-- The MES tables never name the planted cause: it has to be found from the evidence.
+-- The game table is not MES data and its level_id gives the cause away, so the AI agent must
+-- never read it (AD-012).
 
 CREATE TABLE game (
     game_id     TEXT PRIMARY KEY,

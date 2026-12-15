@@ -1,0 +1,89 @@
+{
+  "app": { "name": "TraceFloor", "language": "Language", "home": "TraceFloor, go to the levels" },
+  "entry": {
+    "title": "Pick a level",
+    "intro": "Run a cookie factory shift by shift. When something breaks, find out why.",
+    "available": "{{open}} / {{total}} available",
+    "start": "Start",
+    "startLevel": "Start: {{level}}",
+    "starting": "Starting…",
+    "locked": "Locked",
+    "shifts_one": "{{count}} shift",
+    "shifts_other": "{{count}} shifts",
+    "difficulty": "Difficulty {{value}} of 5",
+    "loading": "Loading levels…"
+  },
+  "level": {
+    "film_lot_defect": "Defective film lot",
+    "changeover_micro_stops": "Micro-stops after changeover",
+    "dough_moisture": "Dough out of moisture spec",
+    "external_power_outage": "External cause (power outage)",
+    "inconclusive_data": "Inconclusive data"
+  },
+  "plant": {
+    "clock": "Day {{day}} · Shift {{shift}}",
+    "progress": "{{done}} of {{total}} shifts run",
+    "runShift": "Run shift",
+    "running": "Running shift…",
+    "shiftDone": "Shift {{shift}} of day {{day}} finished.",
+    "complete": "Level complete",
+    "completeHint": "There are no shifts left to run.",
+    "allLevels": "All levels",
+    "loading": "Loading the factory…",
+    "line": "Line {{number}}"
+  },
+  "station": {
+    "kind": {
+      "forming": "Forming / Feeding",
+      "flowpack": "Flowpack Wrapper",
+      "inspection": "Inspection / Case Packer"
+    },
+    "status": {
+      "ok": "OK",
+      "alert": "ALERT",
+      "stopped": "STOPPED",
+      "idle": "No order",
+      "notStarted": "Not started"
+    },
+    "downtime": "{{minutes}} min down"
+  },
+  "kpi": {
+    "oee": "OEE",
+    "availability": "Availability",
+    "performance": "Performance",
+    "quality": "Quality",
+    "scrap": "Scrap",
+    "produced": "Good packs"
+  },
+  "incident": {
+    "title": "Open incidents",
+    "empty": "No open incidents.",
+    "emptyHint": "Run a shift to see what happens.",
+    "shift": "Shift",
+    "stations": "Stations",
+    "symptom": "Symptom"
+  },
+  "symptom": {
+    "jam_seal": "Seal jam",
+    "high_scrap": "High scrap",
+    "feed_gap": "Feed gap",
+    "film_splice": "Film splice",
+    "case_misfeed": "Case misfeed"
+  },
+  "error": {
+    "tryAgain": "Try again",
+    "backToLevels": "Back to the levels",
+    "gameNotFoundTitle": "Game not found",
+    "pageNotFoundTitle": "Page not found",
+    "code": {
+      "backend_unavailable": "The factory server is not answering.",
+      "internal_error": "Something went wrong on the server.",
+      "game_not_found": "This game does not exist or was deleted.",
+      "game_finished": "This game has no shifts left.",
+      "level_not_found": "This level does not exist.",
+      "level_not_available": "This level is still locked.",
+      "invalid_request": "The server did not accept this request.",
+      "unknown": "Something went wrong."
+    }
+  }
+}

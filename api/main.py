@@ -1,5 +1,6 @@
 """HTTP routes. They translate requests to sim/ and back; no game rule lives here."""
 
+import os
 from pathlib import Path
 from typing import Any
 
@@ -11,7 +12,9 @@ from sim.engine import run_shift
 from sim.levels import LEVEL_ORDER, LEVELS
 from sim.store import GameStore
 
-DATA_DIR = Path(__file__).resolve().parent.parent / "data"
+DATA_DIR = Path(
+    os.environ.get("TRACEFLOOR_DATA_DIR") or Path(__file__).resolve().parent.parent / "data"
+)
 
 
 def _errors(*statuses: int) -> dict[int | str, dict[str, Any]]:

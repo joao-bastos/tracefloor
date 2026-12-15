@@ -1,0 +1,40 @@
+/* Tokens of web/DESIGN.md. The only file allowed to hold a color value. */
+@theme {
+  --color-*: initial;
+  --color-background: #f6f1e4;
+  --color-surface: #fffdf7;
+  --color-surface-sunken: #ede8db;
+  --color-surface-muted: #e7e2d5;
+  --color-outline: #1a1a1a;
+  --color-outline-soft: #8a7266;
+  --color-divider: #ddc1b3;
+  --color-text-primary: #1a1a1a;
+  --color-text-secondary: #564238;
+  --color-text-muted: #6b5e55;
+  --color-text-disabled: #8a8178;
+  --color-action-primary: #e8772e;
+  --color-action-primary-hover: #d4661f;
+  --color-focus-ring: #2f6fdb;
+  --color-status-ok-bg: #e7e2d5;
+  --color-status-ok-text: #564238;
+  --color-status-alert: #f5c542;
+  --color-status-alert-bg: #fdf0c4;
+  --color-status-alert-text: #5c4300;
+  --color-status-alert-border: #b88a00;
+  --color-status-stopped: #d6402b;
+  --color-status-stopped-on: #ffffff;
+  --color-status-stopped-bg: #fbe3de;
+  --color-status-stopped-text: #8c1d0e;
+  --color-error-text: #b02a17;
+
+  --font-display: 'Space Grotesk', sans-serif;
+  --font-sans: 'DM Sans', sans-serif;
+  --font-mono: 'JetBrains Mono', monospace;
+
+  --radius-*: initial;
+  --radius-box: 4px;
+
+  --shadow-*: initial;
+  --shadow-rest: 4px 4px 0 #1a1a1a;
+  --shadow-pressed: 2px 2px 0 #1a1a1a;
+}

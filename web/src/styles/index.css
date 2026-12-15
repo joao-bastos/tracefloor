@@ -1,0 +1,37 @@
+@import 'tailwindcss';
+@import './theme.css';
+
+@layer base {
+  body {
+    @apply bg-background font-sans text-base text-text-primary;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display font-bold;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-focus-ring);
+    outline-offset: 2px;
+  }
+}
+
+@utility card {
+  @apply rounded-box border-2 border-outline bg-surface p-4 shadow-rest;
+}
+
+@utility btn {
+  @apply inline-flex min-h-11 items-center justify-center gap-2 rounded-box border-2 border-outline px-4 py-2 font-semibold shadow-rest transition-[translate,box-shadow] duration-100 ease-out active:translate-0.5 active:shadow-pressed motion-reduce:transition-none motion-reduce:active:translate-0;
+}
+
+@utility btn-primary {
+  @apply bg-action-primary text-text-primary hover:bg-action-primary-hover aria-disabled:pointer-events-none aria-disabled:border-outline-soft aria-disabled:bg-surface-sunken aria-disabled:text-text-muted aria-disabled:shadow-none;
+}
+
+@utility btn-secondary {
+  @apply bg-surface text-text-primary hover:bg-surface-sunken;
+}
+
+@utility id-tag {
+  @apply rounded-box border border-outline-soft bg-surface-sunken px-1.5 py-0.5 font-mono text-xs font-medium whitespace-nowrap text-text-secondary;
+}

@@ -1,0 +1,89 @@
+{
+  "app": { "name": "TraceFloor", "language": "Idioma", "home": "TraceFloor, ir para as fases" },
+  "entry": {
+    "title": "Escolha uma fase",
+    "intro": "Opere uma fábrica de biscoitos turno a turno. Quando algo quebrar, descubra por quê.",
+    "available": "{{open}} / {{total}} disponíveis",
+    "start": "Começar",
+    "startLevel": "Começar: {{level}}",
+    "starting": "Começando…",
+    "locked": "Bloqueada",
+    "shifts_one": "{{count}} turno",
+    "shifts_other": "{{count}} turnos",
+    "difficulty": "Dificuldade {{value}} de 5",
+    "loading": "Carregando as fases…"
+  },
+  "level": {
+    "film_lot_defect": "Lote de filme defeituoso",
+    "changeover_micro_stops": "Microparadas após troca de sabor",
+    "dough_moisture": "Massa fora da umidade",
+    "external_power_outage": "Causa externa (queda de energia)",
+    "inconclusive_data": "Dados inconclusivos"
+  },
+  "plant": {
+    "clock": "Dia {{day}} · Turno {{shift}}",
+    "progress": "{{done}} de {{total}} turnos rodados",
+    "runShift": "Rodar turno",
+    "running": "Rodando turno…",
+    "shiftDone": "Turno {{shift}} do dia {{day}} concluído.",
+    "complete": "Fase concluída",
+    "completeHint": "Não há mais turnos para rodar.",
+    "allLevels": "Todas as fases",
+    "loading": "Carregando a fábrica…",
+    "line": "Linha {{number}}"
+  },
+  "station": {
+    "kind": {
+      "forming": "Formação / Alimentação",
+      "flowpack": "Embaladora Flowpack",
+      "inspection": "Inspeção / Encaixotadora"
+    },
+    "status": {
+      "ok": "OK",
+      "alert": "ALERTA",
+      "stopped": "PARADA",
+      "idle": "Sem ordem",
+      "notStarted": "Não iniciada"
+    },
+    "downtime": "{{minutes}} min parada"
+  },
+  "kpi": {
+    "oee": "OEE",
+    "availability": "Disponibilidade",
+    "performance": "Performance",
+    "quality": "Qualidade",
+    "scrap": "Refugo",
+    "produced": "Pacotes bons"
+  },
+  "incident": {
+    "title": "Incidentes abertos",
+    "empty": "Nenhum incidente aberto.",
+    "emptyHint": "Rode um turno para ver o que acontece.",
+    "shift": "Turno",
+    "stations": "Estações",
+    "symptom": "Sintoma"
+  },
+  "symptom": {
+    "jam_seal": "Emperramento na selagem",
+    "high_scrap": "Refugo alto",
+    "feed_gap": "Falha de alimentação",
+    "film_splice": "Emenda de filme",
+    "case_misfeed": "Falha no encaixotamento"
+  },
+  "error": {
+    "tryAgain": "Tentar de novo",
+    "backToLevels": "Voltar às fases",
+    "gameNotFoundTitle": "Jogo não encontrado",
+    "pageNotFoundTitle": "Página não encontrada",
+    "code": {
+      "backend_unavailable": "O servidor da fábrica não está respondendo.",
+      "internal_error": "Algo deu errado no servidor.",
+      "game_not_found": "Este jogo não existe ou foi apagado.",
+      "game_finished": "Este jogo não tem mais turnos.",
+      "level_not_found": "Esta fase não existe.",
+      "level_not_available": "Esta fase ainda está bloqueada.",
+      "invalid_request": "O servidor não aceitou este pedido.",
+      "unknown": "Algo deu errado."
+    }
+  }
+}

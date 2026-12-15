@@ -1,0 +1,46 @@
+import createClient from 'openapi-fetch'
+import type { components, paths } from './schema'
+
+export type Game = components['schemas']['GameOut']
+export type Line = components['schemas']['LineOut']
+export type Station = components['schemas']['StationOut']
+export type Level = components['schemas']['LevelOut']
+
+export class ApiError extends Error {
+  readonly code: string
+
+  constructor(code: string) {
+    super(code)
+    this.code = code
+  }
+}
+
+const client = createClient<paths>({ baseUrl: globalThis.location?.origin })
+
+/** The code the API sent, or backend_unavailable when what came back is not from the API. */
+export function errorCode(body: unknown): string {
+  const code = (body as { error?: { code?: unknown } } | null | undefined)?.error?.code
+  return typeof code === 'string' ? code : 'backend_unavailable'
+}
+
+async function unwrap<T>(request: Promise<{ data?: T; error?: unknown }>): Promise<T> {
+  let result
+  try {
+    result = await request
+  } catch {
+    throw new ApiError('backend_unavailable')
+  }
+  if (result.data === undefined) throw new ApiError(errorCode(result.error))
+  return result.data
+}
+
+const game = (gameId: string) => ({ params: { path: { game_id: gameId } } })
+
+export const api = {
+  levels: () => unwrap(client.GET('/api/levels')),
+  createGame: (levelId: string) =>
+    unwrap(client.POST('/api/games', { body: { level_id: levelId } })),
+  game: (gameId: string) => unwrap(client.GET('/api/games/{game_id}', game(gameId))),
+  runShift: (gameId: string) =>
+    unwrap(client.POST('/api/games/{game_id}/shifts', game(gameId))),
+}
