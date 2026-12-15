@@ -1,0 +1,55 @@
+"""Every error leaves the API as {"error": {"code", "message", "details"}} (AD-003)."""
+
+import logging
+from typing import Any
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from starlette.exceptions import HTTPException
+
+from sim.store import GameFinished, GameNotFound, LevelNotFound
+
+logger = logging.getLogger(__name__)
+
+DOMAIN_ERRORS: dict[type[Exception], tuple[int, str, str]] = {
+    LevelNotFound: (422, "level_not_found", "This level does not exist."),
+    GameNotFound: (404, "game_not_found", "This game does not exist."),
+    GameFinished: (409, "game_finished", "This game has no shifts left."),
+}
+HTTP_CODES = {404: "not_found", 405: "method_not_allowed"}
+
+
+def error_response(
+    status: int, code: str, message: str, details: dict[str, Any] | None = None
+) -> JSONResponse:
+    body = {"error": {"code": code, "message": message, "details": details or {}}}
+    return JSONResponse(body, status_code=status)
+
+
+def add_error_handlers(app: FastAPI) -> None:
+    async def domain_error(_: Request, exc: Exception) -> JSONResponse:
+        return error_response(*DOMAIN_ERRORS[type(exc)])
+
+    for error in DOMAIN_ERRORS:
+        app.add_exception_handler(error, domain_error)
+
+    @app.exception_handler(RequestValidationError)
+    async def invalid_request(_: Request, exc: RequestValidationError) -> JSONResponse:
+        fields = [
+            {"field": ".".join(map(str, error["loc"])), "message": error["msg"]}
+            for error in exc.errors()
+        ]
+        return error_response(
+            422, "invalid_request", "The request is not valid.", {"fields": fields}
+        )
+
+    @app.exception_handler(HTTPException)
+    async def http_error(_: Request, exc: HTTPException) -> JSONResponse:
+        code = HTTP_CODES.get(exc.status_code, "http_error")
+        return error_response(exc.status_code, code, str(exc.detail))
+
+    @app.exception_handler(Exception)
+    async def internal_error(_: Request, exc: Exception) -> JSONResponse:
+        logger.error("unexpected error", exc_info=exc)
+        return error_response(500, "internal_error", "Something went wrong on the server.")
