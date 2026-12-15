@@ -9,6 +9,9 @@ dependencies = [
     "uvicorn>=0.57.0",
 ]
 
+[tool.vercel]
+entrypoint = "api.main:app"
+
 [tool.uv]
 package = false
 

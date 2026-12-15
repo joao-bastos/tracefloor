@@ -7,8 +7,8 @@ from api.main import create_app
 
 
 @pytest.fixture
-def client(database_url):
-    return TestClient(create_app(database_url), raise_server_exceptions=False)
+def client(database_url, tmp_path):
+    return TestClient(create_app(database_url, tmp_path), raise_server_exceptions=False)
 
 
 @pytest.fixture
@@ -135,3 +135,13 @@ def test_database_down():  # criterion 13
     response = client.get("/api/games/0123456789ab")
     assert_error(response, 503, "database_unavailable")
     assert "secret" not in response.text
+
+
+def test_serves_the_web_app(database_url, tmp_path):
+    (tmp_path / "index.html").write_text("the web app")
+    client = TestClient(create_app(database_url, tmp_path))
+    page = {"accept": "text/html"}
+    assert client.get("/", headers=page).text == "the web app"
+    assert client.get("/games/0123456789ab", headers=page).text == "the web app"
+    assert_error(client.get("/api/nope"), 404, "not_found")
+    assert client.get("/api/levels", headers=page).json()[0]["level_id"] == "film_lot_defect"

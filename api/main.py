@@ -1,6 +1,7 @@
 """HTTP routes. They translate requests to sim/ and back; no game rule lives here."""
 
 import os
+from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI
@@ -12,17 +13,20 @@ from sim.levels import LEVEL_ORDER, LEVELS
 from sim.store import GameStore
 
 # The default opens the local database of "supabase db start", which has no secrets.
-# The cloud sets DATABASE_URL.
+# The cloud sets DATABASE_URL, and the password apart from it in PGPASSWORD.
 DATABASE_URL = (
     os.environ.get("DATABASE_URL") or "postgresql://postgres:postgres@127.0.0.1:54422/postgres"
 )
+
+
+WEB_DIST = Path(__file__).resolve().parent.parent / "web" / "dist"
 
 
 def _errors(*statuses: int) -> dict[int | str, dict[str, Any]]:
     return {status: {"model": ErrorOut} for status in statuses}
 
 
-def create_app(database_url: str = DATABASE_URL) -> FastAPI:
+def create_app(database_url: str = DATABASE_URL, web_dist: Path = WEB_DIST) -> FastAPI:
     app = FastAPI(title="TraceFloor API")
     store = GameStore(database_url)
     add_error_handlers(app)
@@ -53,6 +57,8 @@ def create_app(database_url: str = DATABASE_URL) -> FastAPI:
     def advance_shift(game_id: str) -> Any:
         return run_shift(store, game_id)
 
+    # The built web app, for every path the API does not own. In development Vite serves it.
+    app.frontend("/", directory=web_dist, fallback="index.html", check_dir=False)
     return app
 
 

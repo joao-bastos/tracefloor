@@ -1,0 +1,16 @@
+.agents
+.claude
+.specs
+.venv
+docs
+supabase
+tests
+web/e2e
+web/dist
+node_modules
+__pycache__
+.env*
+.pytest_cache
+.ruff_cache
+web/test-results
+web/playwright-report

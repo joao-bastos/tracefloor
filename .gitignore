@@ -10,7 +10,11 @@ web/dist/
 web/test-results/
 web/playwright-report/
 
-# Secrets
+# Secrets and cloud link
 .env
+.env.*
+.vercel/
 
 .DS_Store
+.vercel
+.env*
