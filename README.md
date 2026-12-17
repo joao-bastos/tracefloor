@@ -22,9 +22,16 @@ uv run uvicorn api.main:app --reload
 npm --prefix web install && npm --prefix web run dev
 ```
 
-Checks, with the database running (they use a throwaway copy, never your games):
+Checks, from the project root. `check` takes seconds; `verify` adds the database and browser tests
+(they use a throwaway copy, never your games):
 
 ```bash
-uv run pytest && uv run ruff check . && uv run ruff format --check .
-npm --prefix web test && npm --prefix web run lint && npm --prefix web run build && npm --prefix web run e2e
+make check
+make verify
+```
+
+The first time, install the browser for `verify`:
+
+```bash
+npm --prefix web exec playwright install chromium
 ```
