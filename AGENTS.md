@@ -80,6 +80,8 @@ request of its last slice, before João is asked to merge it.
 1. Each criterion has a test that fails when the rule is wrong.
 2. `make verify` passes, and you say so with its result.
 3. A changed screen was used in a browser, on desktop and mobile sizes.
-4. Everything is committed and pushed, and the pull request is open.
+4. Everything is committed and pushed, the pull request is open, and its CI run is green
+   (`gh pr checks --watch`). CI runs `make verify` on GitHub; it warns, it does not block a merge.
 5. The pull request says what changed, which test proves each criterion, how to try it, and what
-   João needs to understand, ending with one question for him to answer.
+   João needs to understand, ending with one question for him to answer. Follow the sections of
+   `.github/pull_request_template.md`; `gh pr create --body-file` does not fill them in for you.
