@@ -7,9 +7,10 @@ from typing import Any
 from fastapi import FastAPI
 
 from api.errors import add_error_handlers
-from api.models import ErrorOut, GameCreate, GameOut, LevelOut
+from api.models import ErrorOut, GameCreate, GameOut, LevelOut, LotOut, OrderCreate, OrderOut
 from sim.engine import run_shift
 from sim.levels import LEVEL_ORDER, LEVELS
+from sim.pcp import cancel_order, create_order, list_lots, list_orders
 from sim.store import GameStore
 
 # The default opens the local database of "supabase db start", which has no secrets.
@@ -56,6 +57,33 @@ def create_app(database_url: str = DATABASE_URL, web_dist: Path = WEB_DIST) -> F
     )
     def advance_shift(game_id: str) -> Any:
         return run_shift(store, game_id)
+
+    @app.get(
+        "/api/games/{game_id}/orders", response_model=list[OrderOut], responses=_errors(404, 503)
+    )
+    def get_orders(game_id: str) -> Any:
+        return list_orders(store, game_id)
+
+    @app.post(
+        "/api/games/{game_id}/orders",
+        status_code=201,
+        response_model=OrderOut,
+        responses=_errors(404, 409, 422, 503),
+    )
+    def plan_order(game_id: str, body: OrderCreate) -> Any:
+        return create_order(store, game_id, body.sku_id, body.line_id, body.quantity)
+
+    @app.post(
+        "/api/games/{game_id}/orders/{order_id}/cancel",
+        response_model=OrderOut,
+        responses=_errors(404, 409, 503),
+    )
+    def cancel(game_id: str, order_id: str) -> Any:
+        return cancel_order(store, game_id, order_id)
+
+    @app.get("/api/games/{game_id}/lots", response_model=list[LotOut], responses=_errors(404, 503))
+    def get_lots(game_id: str) -> Any:
+        return list_lots(store, game_id)
 
     # The built web app, for every path the API does not own. In development Vite serves it.
     app.frontend("/", directory=web_dist, fallback="index.html", check_dir=False)

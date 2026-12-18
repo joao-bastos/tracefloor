@@ -84,7 +84,74 @@
       "level_not_found": "This level does not exist.",
       "level_not_available": "This level is still locked.",
       "invalid_request": "The server did not accept this request.",
+      "sku_not_found": "This SKU does not exist.",
+      "line_not_found": "This line does not exist.",
+      "invalid_quantity": "Enter a whole number of packs above 0.",
+      "order_not_found": "This order does not exist.",
+      "order_not_cancellable": "Only a planned order made in the PCP can be cancelled.",
       "unknown": "Something went wrong."
+    }
+  },
+  "nav": {
+    "label": "Game",
+    "factory": "Factory",
+    "pcp": "PCP"
+  },
+  "pcp": {
+    "title": "Production planning (PCP)",
+    "loading": "Loading the PCP…",
+    "form": {
+      "title": "Plan an order",
+      "hint": "A new order goes to the end of its line's queue and is made from the next shift on.",
+      "sku": "SKU",
+      "line": "Line",
+      "quantity": "Quantity (packs)",
+      "submit": "Plan order",
+      "submitting": "Planning…",
+      "planned": "{{order}} planned on {{line}}.",
+      "closed": "The level is complete: there are no shifts left to make new orders."
+    },
+    "queue": {
+      "title": "Queue of line {{number}}",
+      "lines": "Lines",
+      "empty": "No orders planned",
+      "sku": "SKU",
+      "produced": "Produced",
+      "amount": "{{produced}} / {{quantity}}",
+      "cancel": "Cancel",
+      "cancelOrder": "Cancel {{order}}",
+      "cancelled": "{{order}} cancelled."
+    },
+    "orderStatus": {
+      "planned": "Planned",
+      "running": "Running",
+      "completed": "Completed",
+      "cancelled": "Cancelled"
+    },
+    "lots": {
+      "title": "Material lots",
+      "hint": "Shifts use the lots by themselves, oldest first (FIFO).",
+      "lot": "Lot",
+      "material": "Material",
+      "status": "Status",
+      "remaining": "Remaining",
+      "amount": "{{remaining}} of {{quantity}} {{unit}}"
+    },
+    "lotStatus": {
+      "released": "Released",
+      "in_use": "In use",
+      "consumed": "Consumed"
+    },
+    "material": {
+      "DOUGH": "Dough",
+      "FILL": "Filling",
+      "FILM": "Film",
+      "BOX": "Box"
+    },
+    "unit": {
+      "kg": "kg",
+      "roll": "rolls",
+      "unit": "units"
     }
   }
 }

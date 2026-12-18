@@ -30,9 +30,16 @@ function Plant({ game }: { game: Game }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const gameKey = ['game', game.game_id]
+  const shiftRan = (next: Game) => {
+    queryClient.setQueryData(gameKey, next)
+    // A shift moves the queue and uses lots: the PCP must load them again.
+    for (const key of ['orders', 'lots']) {
+      void queryClient.invalidateQueries({ queryKey: [key, game.game_id] })
+    }
+  }
   const shift = useMutation({
     mutationFn: () => api.runShift(game.game_id),
-    onSuccess: (next) => queryClient.setQueryData(gameKey, next),
+    onSuccess: shiftRan,
   })
 
   // The shift may have run even though its answer was lost, so look before running another one.
@@ -43,7 +50,7 @@ function Plant({ game }: { game: Game }) {
       return alreadyRan ? current : api.runShift(game.game_id)
     },
     onSuccess: (next) => {
-      queryClient.setQueryData(gameKey, next)
+      shiftRan(next)
       shift.reset()
     },
   })

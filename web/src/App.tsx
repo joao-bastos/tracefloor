@@ -5,6 +5,7 @@ import { TopBar } from './components/TopBar'
 import { Entry } from './pages/Entry'
 import { Factory } from './pages/Factory'
 import { NotFound } from './pages/NotFound'
+import { Pcp } from './pages/Pcp'
 
 const queryClient = new QueryClient({
   // The person decides when to retry, with the "Try again" button.
@@ -24,6 +25,7 @@ export function App() {
         <Routes>
           <Route path="/" element={<Entry />} />
           <Route path="/games/:gameId" element={<Factory />} />
+          <Route path="/games/:gameId/pcp" element={<Pcp />} />
           <Route path="*" element={<NotFound title={t('error.pageNotFoundTitle')} />} />
         </Routes>
       </BrowserRouter>

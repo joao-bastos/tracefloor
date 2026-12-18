@@ -5,6 +5,9 @@ export type Game = components['schemas']['GameOut']
 export type Line = components['schemas']['LineOut']
 export type Station = components['schemas']['StationOut']
 export type Level = components['schemas']['LevelOut']
+export type Order = components['schemas']['OrderOut']
+export type OrderCreate = components['schemas']['OrderCreate']
+export type Lot = components['schemas']['LotOut']
 
 export class ApiError extends Error {
   readonly code: string
@@ -43,4 +46,14 @@ export const api = {
   game: (gameId: string) => unwrap(client.GET('/api/games/{game_id}', game(gameId))),
   runShift: (gameId: string) =>
     unwrap(client.POST('/api/games/{game_id}/shifts', game(gameId))),
+  orders: (gameId: string) => unwrap(client.GET('/api/games/{game_id}/orders', game(gameId))),
+  planOrder: (gameId: string, order: OrderCreate) =>
+    unwrap(client.POST('/api/games/{game_id}/orders', { ...game(gameId), body: order })),
+  cancelOrder: (gameId: string, orderId: string) =>
+    unwrap(
+      client.POST('/api/games/{game_id}/orders/{order_id}/cancel', {
+        params: { path: { game_id: gameId, order_id: orderId } },
+      }),
+    ),
+  lots: (gameId: string) => unwrap(client.GET('/api/games/{game_id}/lots', game(gameId))),
 }

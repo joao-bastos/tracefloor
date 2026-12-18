@@ -1,34 +1,5 @@
-import { AxeBuilder } from '@axe-core/playwright'
-import { expect, test, type Page } from '@playwright/test'
-
-const runShift = (page: Page) => page.getByRole('button', { name: /^(Run shift|Rodar turno)$/ })
-
-async function startLevel(page: Page) {
-  await page.goto('/')
-  await page.getByRole('button', { name: /^(Start|Começar):/ }).click()
-  await expect(page).toHaveURL(/\/games\/[a-f0-9]{12}$/)
-  await expect(runShift(page)).toBeEnabled()
-}
-
-async function runShifts(page: Page, from: number, to: number) {
-  for (let shift = from; shift <= to; shift++) {
-    await runShift(page).click()
-    await expect(page.getByText(new RegExp(`^${shift} (of|de) 6 `))).toBeVisible()
-  }
-}
-
-async function expectGoodPage(page: Page) {
-  const overflow = await page.evaluate(
-    () => document.documentElement.scrollWidth - document.documentElement.clientWidth,
-  )
-  expect(overflow, 'horizontal scroll').toBeLessThanOrEqual(0)
-  const { violations } = await new AxeBuilder({ page }).analyze()
-  expect(
-    violations
-      .filter((violation) => ['serious', 'critical'].includes(violation.impact ?? ''))
-      .map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.html).join(' | ')}`),
-  ).toEqual([])
-}
+import { expect, test } from '@playwright/test'
+import { expectGoodPage, runShift, runShifts, startLevel } from './helpers'
 
 test('the entry shows five levels, one of them open', async ({ page }) => {
   // criterion 14

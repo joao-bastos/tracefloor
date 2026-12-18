@@ -1,9 +1,9 @@
 # Base — simulador, MES em Postgres, API e modo simples (sem IA)
 
 **Approved**: 2026-12-15 - user: "Aprovo"
-**Settled mid-build:** 2026-12-15 - user: "agora temos design" (`web/DESIGN.md`, exportado do Stitch); 2026-12-15 - user: "Sim, mostrar as 5" (a T0 mostra as 5 fases, 4 bloqueadas; critérios 1, 3 e 14); 2026-12-15 - user: "ja vamo adiantar as conexões com o supabase e com a vercel de uma vez" / "pode trocar" (SQLite vira Postgres, AD-013: door 5, Must never, critérios 2, 3, 10, 13 e 39; a rodada de quebra foi feita sobre o desenho com SQLite)
-**Review:** <escrito quando a revisão for enviada>
-**Fix pass:** <escrito quando a passada de correção for feita>
+**Settled mid-build:** 2026-12-15 - user: "agora temos design" (`web/DESIGN.md`, exportado do Stitch); 2026-12-15 - user: "Sim, mostrar as 5" (a T0 mostra as 5 fases, 4 bloqueadas; critérios 1, 3 e 14); 2026-12-15 - user: "ja vamo adiantar as conexões com o supabase e com a vercel de uma vez" / "pode trocar" (SQLite vira Postgres, AD-013: door 5, Must never, critérios 2, 3, 10, 13 e 39; a rodada de quebra foi feita sobre o desenho com SQLite); 2026-12-18 - user: "Aprovo as mudanças na Surface como estão no plan.md" (S2: `cancellable` nas ordens, `unit` nos lotes, `skus` no estado do jogo, `GET /orders` sem as canceladas, `quantity` aceita qualquer número; AD-019)
+**Review:** sent at f644103
+**Fix pass:** done - the PCP at 390 px follows `web/DESIGN.md` (the three `differs` rows): one tab per line shows its queue, each order is a card, the lots are a list; the table stays from 768 px up
 **Break the plan:** round 1 - critical: 1, high: 5 - (C1) ordens carregadas só até o turno 3 deixavam o turno 4 sem produção e sem incidente: ordens carregadas cobrem os turnos 1–4 e não podem ser canceladas, linha `idle` entra na S1, critérios 8, 32, Q2; (H1) defeito preso ao turno ou ao lote: o `jam_seal` só acontece em linha que consome `LOT-FILM-0042`, FILM consumido em rolos por turno, nova linha em Must never, critérios 8, 33, 38; (H2) `hash()` do Python muda por processo: semente por SHA-256 e teste entre processos, critério 4; (H3) abrir o SQLite cria arquivo vazio e dá 500: `game_id` validado, abertura `mode=rw`, criação em arquivo temporário renomeado, critérios 10, 39; (H4) cancelar sem rota e com corrida: rota de cancelamento em `BEGIN IMMEDIATE`, critério 36; (H5) não há CI: as checagens entram em `npm run lint`, que roda antes de cada commit, critérios 25, 26
 
 ## Problem
@@ -57,7 +57,7 @@ flowchart LR
 | domain | termos novos: `fase` (cenário plantado + semente + número de turnos), `incidente` (turno com estação anormal), `PCP` (onde se planejam ordens, AD-006) — ninguém ramifica sobre eles hoje |
 | stored data | nada a migrar: não existe banco |
 | readers | a próxima feature (ferramentas read-only e triagem) vai ler este schema; fora desta feature |
-| shared code | none - nothing existing changes |
+| shared code | S2: a barra de cima (`TopBar`) ganha as abas Factory / PCP dentro de um jogo; `sim/store.find_game` fica público para `sim/pcp`; o que o jogador pode fazer com um registro vem do `sim/` (AD-019) |
 
 ```mermaid
 erDiagram
@@ -103,12 +103,12 @@ Estação, por turno: `null` antes do primeiro turno, depois `ok` / `alert` / `s
 | `POST /api/games` | `{level_id, seed?}` | estado do jogo | `201`, `422 level_not_found`, `422 level_not_available`, `422 invalid_request` | anyone |
 | `GET /api/games/{game_id}` | — | estado do jogo | `200`, `404 game_not_found` | anyone |
 | `POST /api/games/{game_id}/shifts` | — | estado do jogo depois do turno | `200`, `404 game_not_found`, `409 game_finished` | anyone |
-| `GET /api/games/{game_id}/orders` | — | `[{order_id, sku_id, line_id, quantity, produced, status, position}]` | `200`, `404 game_not_found` | anyone |
+| `GET /api/games/{game_id}/orders` | — | `[{order_id, sku_id, line_id, quantity, produced, status, position, cancellable}]`, por linha e posição, sem as `cancelled` (AD-019) | `200`, `404 game_not_found` | anyone |
 | `POST /api/games/{game_id}/orders` | `{sku_id, line_id, quantity}` | ordem criada | `201`, `404 game_not_found`, `409 game_finished`, `422 sku_not_found`, `422 line_not_found`, `422 invalid_quantity` | anyone |
 | `POST /api/games/{game_id}/orders/{order_id}/cancel` | — | ordem cancelada | `200`, `404 game_not_found`, `404 order_not_found`, `409 order_not_cancellable` | anyone |
-| `GET /api/games/{game_id}/lots` | — | `[{lot_id, material, status, quantity, remaining}]` | `200`, `404 game_not_found` | anyone |
+| `GET /api/games/{game_id}/lots` | — | `[{lot_id, material, status, quantity, remaining, unit}]`, em ordem de chegada | `200`, `404 game_not_found` | anyone |
 
-Estado do jogo: `{game_id, level_id, seed, status, shift_count, shifts_run, day, shift, last_shift_id, lines: [{line_id, oee, availability, performance, quality, scrap_rate, produced, stations: [{station_id, kind, status, downtime_min, symptom}]}], open_incidents: [{incident_id, shift_id, station_ids, symptom}]}`. Erro sempre `{"error": {"code", "message", "details"}}` (door 3).
+Estado do jogo: `{game_id, level_id, seed, status, shift_count, shifts_run, day, shift, last_shift_id, lines: [{line_id, oee, availability, performance, quality, scrap_rate, produced, stations: [{station_id, kind, status, downtime_min, symptom}]}], skus, open_incidents: [{incident_id, shift_id, station_ids, symptom}]}`. Erro sempre `{"error": {"code", "message", "details"}}` (door 3). `POST /orders` aceita qualquer número em `quantity` (`StrictInt | StrictFloat`) para que `0`, `-5` e `1.5` cheguem ao `sim/` e voltem como `422 invalid_quantity`; texto ou booleano é `422 invalid_request`. A PCP é a rota `/games/<game_id>/pcp`, aberta pelas abas Factory / PCP da barra de cima.
 
 ## Landing
 
