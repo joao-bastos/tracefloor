@@ -16,6 +16,7 @@ this file are in English.
 | `.specs/STATE.md` | Decisions (AD-NNN). Read it before you design anything |
 | `.specs/features/*/plan.md` | What each feature must do. `base` is the current one; `backend-phase-1` is suspended |
 | `docs/` | The original idea and front-end design. Where they disagree with `STATE.md`, `STATE.md` wins |
+| `docs/harness.md` | How the agent is guided, checked and stopped. Change it, and its `pt-BR` copy, with the harness |
 
 Features follow the `tlc-spec-lean` skill: plan, build slice by slice, review.
 

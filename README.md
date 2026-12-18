@@ -41,4 +41,5 @@ GitHub runs `make verify` on every pull request and on `main` (`.github/workflow
 run warns; it does not block a merge.
 
 In Claude Code, `.claude/settings.json` runs `make check` whenever the agent tries to finish, and
-asks you before a merge, a deploy or a cloud database command.
+asks you before a merge, a deploy or a cloud database command. The whole development harness is in
+[docs/harness.md](docs/harness.md) ([português](docs/harness.pt-BR.md)).
