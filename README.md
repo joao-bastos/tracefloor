@@ -6,6 +6,13 @@ Playable MES simulator with auditable AI root-cause triage, read-only MCP tools,
 Needs [uv](https://docs.astral.sh/uv/) (it downloads Python 3.14), Node 24 (`fnm use`), Docker running
 and the [Supabase CLI](https://supabase.com/docs/guides/local-development/cli/getting-started).
 
+Install the dependencies, the browser for the tests included. Run it again in every new clone or
+worktree:
+
+```bash
+make setup
+```
+
 Start the database. It keeps your games between runs; `supabase db reset` rebuilds it empty:
 
 ```bash
@@ -19,7 +26,7 @@ uv run uvicorn api.main:app --reload
 ```
 
 ```bash
-npm --prefix web install && npm --prefix web run dev
+npm --prefix web run dev
 ```
 
 Checks, from the project root. `check` takes seconds; `verify` adds the database and browser tests
@@ -30,8 +37,5 @@ make check
 make verify
 ```
 
-The first time, install the browser for `verify`:
-
-```bash
-npm --prefix web exec playwright install chromium
-```
+In Claude Code, `.claude/settings.json` runs `make check` whenever the agent tries to finish, and
+asks you before a merge, a deploy or a cloud database command.

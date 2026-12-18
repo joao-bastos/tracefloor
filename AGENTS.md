@@ -23,7 +23,8 @@ Features follow the `tlc-spec-lean` skill: plan, build slice by slice, review.
 
 | Command | When |
 | --- | --- |
-| `make check` | While you work. Seconds, no database |
+| `make setup` | Once in every new clone or worktree: it starts with no dependencies |
+| `make check` | While you work. Seconds, no database. A hook runs it when you try to finish |
 | `make verify` | Before you deliver. Needs Docker running; starts the local database itself |
 | `npm --prefix web run gen:api` | After you change an API model or route |
 | `supabase migration up` | After you add a migration; local only, never with `--remote`. Never edit one already on `main`: add another |
@@ -57,12 +58,18 @@ bare `npm`. The `make` commands already pick the right one.
 - Record a choice in the pull request, and keep the plan true as the skill asks. If later features
   must follow it, add it to `STATE.md`.
 - Never commit to `main`. Never print a secret or ask for one in the chat.
+- A conversation that changes files works in its own worktree, so two conversations never share a
+  branch.
+- `.claude/settings.json` asks João before a merge, a deploy or a cloud database command, and
+  refuses a force push. Its rules are a safety net, not the permission: the table still decides.
 - This table overrides the skill where the two differ, such as on pushing a branch.
 - Commits follow Conventional Commits, with no `Co-Authored-By` or other agent trailer.
 
 ## When you are stuck
 
 - Three failed attempts at the same error: stop, and show what you tried and what you think it is.
+  The stop hook follows the same limit: after three red `make check` runs in a row it lets you
+  finish, and warns João.
 - Missing an answer from João: finish what does not depend on it, then ask everything at once.
 
 ## Done means
