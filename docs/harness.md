@@ -1,6 +1,6 @@
 # The development harness
 
-**Version 1.1, 2026-12-18.** Português: [harness.pt-BR.md](harness.pt-BR.md). The two files say the
+**Version 1.2, 2026-12-18.** Português: [harness.pt-BR.md](harness.pt-BR.md). The two files say the
 same thing; change both together.
 
 The harness is everything around the coding agent that lets it deliver a whole slice with little
@@ -45,8 +45,14 @@ The one file every coding agent reads; `CLAUDE.md` only imports it (AD-015). It 
 - **Never break:** the rules a change must keep: deterministic shifts, `game_id` in every key,
   generated API types, codes instead of labels, an AI that never sees the answer.
 - **What you may do:** three columns. *Do it* (branch, code, tests, commit, push the branch, open a
-  PR); *decide and record it* (names, structure, reversible choices, development dependencies);
-  *stop and ask* (approved criteria, cloud, deploy, money, app dependencies, secrets, merging).
+  PR); *decide and record it* (names, structure, reversible choices, development dependencies,
+  adjustments to the approved Surface); *stop and ask* (approved criteria and one-way doors,
+  cloud, deploy, money, app dependencies, secrets, merging).
+- **Surface adjustments are reviewed at the PR, not mid-build.** In the S2 pilot the agent changed
+  five details of the approved API without asking first. João chose to keep the work flowing: the
+  agent adjusts the Surface while it builds and lists each change, before and after, in the PR.
+  João approves them with the merge, and what he refuses is undone before it. The cost is rework
+  when he refuses; early on, with small changes, it costs less than stopping mid-build.
 - **When you are stuck:** three failed attempts at one error, then stop and explain. Questions are
   batched.
 - **Done means:** five conditions a pull request must meet before João is asked to merge it.
@@ -155,7 +161,7 @@ rebuild.
 ### The pull request template
 
 `.github/pull_request_template.md` opens each PR with the sections of "Done means": what changed,
-which test proves each criterion, how to try it, what João needs to understand, and one question
+the changes to the approved Surface (before and after), which test proves each criterion, how to try it, what João needs to understand, and one question
 for him. `gh pr create --body-file` skips the template, so `AGENTS.md` tells the agent to follow
 its sections.
 
@@ -168,6 +174,7 @@ its sections.
 | `make verify` in the stop hook | 51 s on every turn is friction; it runs before each PR and in CI | Not planned |
 | Two `make verify` at once | They share ports 8123 and 5199, so one fails | If it starts to get in the way |
 | A preview deploy per PR | It changes the Vercel account | A separate decision |
+| A prompt on screen whenever the API changes | João prefers to review Surface changes at the PR | If a refused change ever costs real rework |
 | CI auto-fix, auto-merge, parallel agents | The basic loop must prove itself first | After the S2 pilot |
 
 ## Changing the harness
@@ -181,6 +188,7 @@ its sections.
 
 | Version | Date | Change | PR |
 | --- | --- | --- | --- |
+| 1.2 | 2026-12-18 | Surface adjustments reviewed at the PR, with their own template section | [#7](https://github.com/joao-bastos/tracefloor/pull/7) |
 | 1.1 | 2026-12-18 | Cleanup after a merge: `make tidy`, its hook, the GitHub and app settings | [#6](https://github.com/joao-bastos/tracefloor/pull/6) |
 | 1.0 | 2026-12-18 | This document | [#4](https://github.com/joao-bastos/tracefloor/pull/4) |
 | — | 2026-12-18 | CI on every PR and on `main`, PR template (part 3) | [#3](https://github.com/joao-bastos/tracefloor/pull/3) |
