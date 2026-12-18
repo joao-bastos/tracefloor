@@ -113,6 +113,7 @@
     },
     "queue": {
       "title": "Fila da linha {{number}}",
+      "lines": "Linhas",
       "empty": "Nenhuma ordem planejada",
       "sku": "SKU",
       "produced": "Produzido",

@@ -2,8 +2,8 @@
 
 **Approved**: 2026-12-15 - user: "Aprovo"
 **Settled mid-build:** 2026-12-15 - user: "agora temos design" (`web/DESIGN.md`, exportado do Stitch); 2026-12-15 - user: "Sim, mostrar as 5" (a T0 mostra as 5 fases, 4 bloqueadas; critérios 1, 3 e 14); 2026-12-15 - user: "ja vamo adiantar as conexões com o supabase e com a vercel de uma vez" / "pode trocar" (SQLite vira Postgres, AD-013: door 5, Must never, critérios 2, 3, 10, 13 e 39; a rodada de quebra foi feita sobre o desenho com SQLite)
-**Review:** <escrito quando a revisão for enviada>
-**Fix pass:** <escrito quando a passada de correção for feita>
+**Review:** sent at f644103
+**Fix pass:** done - the PCP at 390 px follows `web/DESIGN.md` (the three `differs` rows): one tab per line shows its queue, each order is a card, the lots are a list; the table stays from 768 px up
 **Break the plan:** round 1 - critical: 1, high: 5 - (C1) ordens carregadas só até o turno 3 deixavam o turno 4 sem produção e sem incidente: ordens carregadas cobrem os turnos 1–4 e não podem ser canceladas, linha `idle` entra na S1, critérios 8, 32, Q2; (H1) defeito preso ao turno ou ao lote: o `jam_seal` só acontece em linha que consome `LOT-FILM-0042`, FILM consumido em rolos por turno, nova linha em Must never, critérios 8, 33, 38; (H2) `hash()` do Python muda por processo: semente por SHA-256 e teste entre processos, critério 4; (H3) abrir o SQLite cria arquivo vazio e dá 500: `game_id` validado, abertura `mode=rw`, criação em arquivo temporário renomeado, critérios 10, 39; (H4) cancelar sem rota e com corrida: rota de cancelamento em `BEGIN IMMEDIATE`, critério 36; (H5) não há CI: as checagens entram em `npm run lint`, que roda antes de cada commit, critérios 25, 26
 
 ## Problem

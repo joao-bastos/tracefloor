@@ -113,6 +113,7 @@
     },
     "queue": {
       "title": "Queue of line {{number}}",
+      "lines": "Lines",
       "empty": "No orders planned",
       "sku": "SKU",
       "produced": "Produced",

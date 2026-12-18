@@ -70,6 +70,8 @@ function Planning(props: { game: Game; orders: Order[]; lots: Lot[]; onRetry: ()
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [announcement, setAnnouncement] = useState('')
+  // On a phone one line's queue shows at a time, picked by its tab (web/DESIGN.md).
+  const [shownLine, setShownLine] = useState(game.lines[0]?.line_id ?? '')
   const refresh = () => queryClient.invalidateQueries({ queryKey: ['orders', game.game_id] })
 
   const cancel = useMutation({
@@ -97,9 +99,23 @@ function Planning(props: { game: Game; orders: Order[]; lots: Lot[]; onRetry: ()
       <div className="grid items-start gap-6 xl:grid-cols-[1fr_2fr]">
         <OrderForm game={game} onPlanned={setAnnouncement} onRetry={onRetry} />
         <div className="grid items-start gap-6 md:grid-cols-2">
+          <div role="group" aria-label={t('pcp.queue.lines')} className="flex md:hidden">
+            {game.lines.map(({ line_id }) => (
+              <button
+                key={line_id}
+                type="button"
+                aria-pressed={shownLine === line_id}
+                onClick={() => setShownLine(line_id)}
+                className="-ml-0.5 flex min-h-11 flex-1 items-center justify-center border-2 border-outline bg-surface px-4 font-semibold first:ml-0 first:rounded-l-box last:rounded-r-box aria-pressed:bg-outline aria-pressed:text-surface"
+              >
+                {t('plant.line', { number: line_id.slice(1) })}
+              </button>
+            ))}
+          </div>
           {game.lines.map((line) => (
             <Queue
               key={line.line_id}
+              shownOnPhone={shownLine === line.line_id}
               lineId={line.line_id}
               orders={queueOf(orders, line.line_id)}
               cancelling={cancel.isPending ? cancel.variables : undefined}
@@ -263,17 +279,22 @@ function OrderForm(props: {
 }
 
 function Queue(props: {
+  shownOnPhone: boolean
   lineId: string
   orders: Order[]
   cancelling: string | undefined
   onCancel: (orderId: string) => void
 }) {
-  const { lineId, orders, cancelling, onCancel } = props
+  const { shownOnPhone, lineId, orders, cancelling, onCancel } = props
   const { t, i18n } = useTranslation()
   const language = i18n.resolvedLanguage ?? 'en'
   const headingId = useId()
   return (
-    <section aria-labelledby={headingId} data-testid={`queue-${lineId}`} className="card grid gap-3">
+    <section
+      aria-labelledby={headingId}
+      data-testid={`queue-${lineId}`}
+      className={`card gap-3 md:grid ${shownOnPhone ? 'grid' : 'hidden'}`}
+    >
       <div className="flex items-center gap-3">
         <h2 id={headingId} className="text-xl">
           {t('pcp.queue.title', { number: lineId.slice(1) })}
@@ -283,12 +304,12 @@ function Queue(props: {
       {orders.length === 0 ? (
         <p className="text-text-secondary">{t('pcp.queue.empty')}</p>
       ) : (
-        <ol className="grid">
+        <ol className="grid gap-3">
           {orders.map((order) => (
             <li
               key={order.order_id}
               data-testid={order.order_id}
-              className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-divider py-3 first:border-0 first:pt-0 last:pb-0"
+              className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-box border-2 border-outline-soft p-3"
             >
               <span className="id-tag">{order.order_id}</span>
               <span className="font-mono text-sm">{order.sku_id}</span>
@@ -334,7 +355,13 @@ function Lots({ lots }: { lots: Lot[] }) {
   const { t, i18n } = useTranslation()
   const language = i18n.resolvedLanguage ?? 'en'
   const headingId = useId()
-  const cell = 'px-2 py-2 md:px-3'
+  const cell = 'px-3 py-2'
+  const lotAmount = (lot: Lot) =>
+    t('pcp.lots.amount', {
+      remaining: amount(lot.remaining, language),
+      quantity: amount(lot.quantity, language),
+      unit: t(`pcp.unit.${lot.unit}`),
+    })
   return (
     <section aria-labelledby={headingId} className="card grid gap-3">
       <div>
@@ -343,13 +370,29 @@ function Lots({ lots }: { lots: Lot[] }) {
         </h2>
         <p className="mt-1 text-sm text-text-secondary">{t('pcp.lots.hint')}</p>
       </div>
-      <table aria-labelledby={headingId} className="w-full border-collapse text-left text-sm">
+      <ul aria-labelledby={headingId} className="grid text-sm md:hidden">
+        {lots.map((lot) => (
+          <li
+            key={lot.lot_id}
+            data-testid={lot.lot_id}
+            className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-divider py-2 first:border-0"
+          >
+            <span className="id-tag">{lot.lot_id}</span>
+            <span>{t(`pcp.lotStatus.${lot.status}`)}</span>
+            <span className="ml-auto font-mono tabular-nums">{lotAmount(lot)}</span>
+          </li>
+        ))}
+      </ul>
+      <table
+        aria-labelledby={headingId}
+        className="hidden w-full border-collapse text-left text-sm md:table"
+      >
         <thead className="bg-surface-sunken">
           <tr>
             <th scope="col" className={cell}>
               {t('pcp.lots.lot')}
             </th>
-            <th scope="col" className={`${cell} hidden md:table-cell`}>
+            <th scope="col" className={cell}>
               {t('pcp.lots.material')}
             </th>
             <th scope="col" className={cell}>
@@ -366,15 +409,9 @@ function Lots({ lots }: { lots: Lot[] }) {
               <th scope="row" className={`${cell} font-normal`}>
                 <span className="id-tag">{lot.lot_id}</span>
               </th>
-              <td className={`${cell} hidden md:table-cell`}>{t(`pcp.material.${lot.material}`)}</td>
+              <td className={cell}>{t(`pcp.material.${lot.material}`)}</td>
               <td className={cell}>{t(`pcp.lotStatus.${lot.status}`)}</td>
-              <td className={`${cell} text-right font-mono tabular-nums`}>
-                {t('pcp.lots.amount', {
-                  remaining: amount(lot.remaining, language),
-                  quantity: amount(lot.quantity, language),
-                  unit: t(`pcp.unit.${lot.unit}`),
-                })}
-              </td>
+              <td className={`${cell} text-right font-mono tabular-nums`}>{lotAmount(lot)}</td>
             </tr>
           ))}
         </tbody>
