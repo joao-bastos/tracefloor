@@ -84,7 +84,73 @@
       "level_not_found": "Esta fase não existe.",
       "level_not_available": "Esta fase ainda está bloqueada.",
       "invalid_request": "O servidor não aceitou este pedido.",
+      "sku_not_found": "Este SKU não existe.",
+      "line_not_found": "Esta linha não existe.",
+      "invalid_quantity": "Digite um número inteiro de pacotes acima de 0.",
+      "order_not_found": "Esta ordem não existe.",
+      "order_not_cancellable": "Só uma ordem planejada criada no PCP pode ser cancelada.",
       "unknown": "Algo deu errado."
+    }
+  },
+  "nav": {
+    "label": "Jogo",
+    "factory": "Fábrica",
+    "pcp": "PCP"
+  },
+  "pcp": {
+    "title": "Planejamento da produção (PCP)",
+    "loading": "Carregando o PCP…",
+    "form": {
+      "title": "Planejar uma ordem",
+      "hint": "Uma ordem nova vai para o fim da fila da linha e é produzida a partir do próximo turno.",
+      "sku": "SKU",
+      "line": "Linha",
+      "quantity": "Quantidade (pacotes)",
+      "submit": "Planejar ordem",
+      "submitting": "Planejando…",
+      "planned": "{{order}} planejada na {{line}}.",
+      "closed": "A fase terminou: não há mais turnos para produzir ordens novas."
+    },
+    "queue": {
+      "title": "Fila da linha {{number}}",
+      "empty": "Nenhuma ordem planejada",
+      "sku": "SKU",
+      "produced": "Produzido",
+      "amount": "{{produced}} / {{quantity}}",
+      "cancel": "Cancelar",
+      "cancelOrder": "Cancelar {{order}}",
+      "cancelled": "{{order}} cancelada."
+    },
+    "orderStatus": {
+      "planned": "Planejada",
+      "running": "Em produção",
+      "completed": "Concluída",
+      "cancelled": "Cancelada"
+    },
+    "lots": {
+      "title": "Lotes de material",
+      "hint": "Os turnos usam os lotes sozinhos, do mais antigo para o mais novo (FIFO).",
+      "lot": "Lote",
+      "material": "Material",
+      "status": "Situação",
+      "remaining": "Saldo",
+      "amount": "{{remaining}} de {{quantity}} {{unit}}"
+    },
+    "lotStatus": {
+      "released": "Liberado",
+      "in_use": "Em uso",
+      "consumed": "Consumido"
+    },
+    "material": {
+      "DOUGH": "Massa",
+      "FILL": "Recheio",
+      "FILM": "Filme",
+      "BOX": "Caixa"
+    },
+    "unit": {
+      "kg": "kg",
+      "roll": "rolos",
+      "unit": "unidades"
     }
   }
 }

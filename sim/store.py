@@ -74,7 +74,15 @@ class GameStore:
     def write(self, game_id: str) -> Iterator[tuple[Connection, Row]]:
         """Lock the game before reading anything else, so its writers go one at a time."""
         with self.connect() as conn:
-            yield conn, _find_game(conn, game_id, "FOR UPDATE")
+            yield conn, find_game(conn, game_id, "FOR UPDATE")
+
+    @contextmanager
+    def read(self, game_id: str) -> Iterator[Connection]:
+        """A read-only snapshot of one game: every query sees the same moment."""
+        with self.connect() as conn:
+            conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY")
+            find_game(conn, game_id)
+            yield conn
 
     def state(self, game_id: str) -> Row:
         with self.connect() as conn:
@@ -83,7 +91,7 @@ class GameStore:
             return read_state(conn, game_id)
 
 
-def _find_game(conn: Connection, game_id: str, lock: str = "") -> Row:
+def find_game(conn: Connection, game_id: str, lock: str = "") -> Row:
     game = None
     if GAME_ID.fullmatch(game_id):
         game = conn.execute(
@@ -95,7 +103,7 @@ def _find_game(conn: Connection, game_id: str, lock: str = "") -> Row:
 
 
 def read_state(conn: Connection, game_id: str) -> Row:
-    game = _find_game(conn, game_id)
+    game = find_game(conn, game_id)
     last = conn.execute(
         "SELECT * FROM mes.shifts WHERE game_id = %s ORDER BY number DESC LIMIT 1", (game_id,)
     ).fetchone()
@@ -131,6 +139,10 @@ def read_state(conn: Connection, game_id: str) -> Row:
         (game_id,),
     ).fetchall()
 
+    skus = conn.execute(
+        "SELECT sku_id FROM mes.skus WHERE game_id = %s ORDER BY sku_id", (game_id,)
+    ).fetchall()
+
     return {
         "game_id": game["game_id"],
         "level_id": game["level_id"],
@@ -142,6 +154,7 @@ def read_state(conn: Connection, game_id: str) -> Row:
         "shift": last["shift"] if last else None,
         "last_shift_id": shift_id,
         "lines": lines,
+        "skus": [sku["sku_id"] for sku in skus],
         "open_incidents": incidents,
     }
 

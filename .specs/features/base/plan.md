@@ -57,7 +57,7 @@ flowchart LR
 | domain | termos novos: `fase` (cenário plantado + semente + número de turnos), `incidente` (turno com estação anormal), `PCP` (onde se planejam ordens, AD-006) — ninguém ramifica sobre eles hoje |
 | stored data | nada a migrar: não existe banco |
 | readers | a próxima feature (ferramentas read-only e triagem) vai ler este schema; fora desta feature |
-| shared code | none - nothing existing changes |
+| shared code | S2: a barra de cima (`TopBar`) ganha as abas Factory / PCP dentro de um jogo; `sim/store.find_game` fica público para `sim/pcp`; o que o jogador pode fazer com um registro vem do `sim/` (AD-019) |
 
 ```mermaid
 erDiagram
@@ -103,12 +103,12 @@ Estação, por turno: `null` antes do primeiro turno, depois `ok` / `alert` / `s
 | `POST /api/games` | `{level_id, seed?}` | estado do jogo | `201`, `422 level_not_found`, `422 level_not_available`, `422 invalid_request` | anyone |
 | `GET /api/games/{game_id}` | — | estado do jogo | `200`, `404 game_not_found` | anyone |
 | `POST /api/games/{game_id}/shifts` | — | estado do jogo depois do turno | `200`, `404 game_not_found`, `409 game_finished` | anyone |
-| `GET /api/games/{game_id}/orders` | — | `[{order_id, sku_id, line_id, quantity, produced, status, position}]` | `200`, `404 game_not_found` | anyone |
+| `GET /api/games/{game_id}/orders` | — | `[{order_id, sku_id, line_id, quantity, produced, status, position, cancellable}]`, por linha e posição, sem as `cancelled` (AD-019) | `200`, `404 game_not_found` | anyone |
 | `POST /api/games/{game_id}/orders` | `{sku_id, line_id, quantity}` | ordem criada | `201`, `404 game_not_found`, `409 game_finished`, `422 sku_not_found`, `422 line_not_found`, `422 invalid_quantity` | anyone |
 | `POST /api/games/{game_id}/orders/{order_id}/cancel` | — | ordem cancelada | `200`, `404 game_not_found`, `404 order_not_found`, `409 order_not_cancellable` | anyone |
-| `GET /api/games/{game_id}/lots` | — | `[{lot_id, material, status, quantity, remaining}]` | `200`, `404 game_not_found` | anyone |
+| `GET /api/games/{game_id}/lots` | — | `[{lot_id, material, status, quantity, remaining, unit}]`, em ordem de chegada | `200`, `404 game_not_found` | anyone |
 
-Estado do jogo: `{game_id, level_id, seed, status, shift_count, shifts_run, day, shift, last_shift_id, lines: [{line_id, oee, availability, performance, quality, scrap_rate, produced, stations: [{station_id, kind, status, downtime_min, symptom}]}], open_incidents: [{incident_id, shift_id, station_ids, symptom}]}`. Erro sempre `{"error": {"code", "message", "details"}}` (door 3).
+Estado do jogo: `{game_id, level_id, seed, status, shift_count, shifts_run, day, shift, last_shift_id, lines: [{line_id, oee, availability, performance, quality, scrap_rate, produced, stations: [{station_id, kind, status, downtime_min, symptom}]}], skus, open_incidents: [{incident_id, shift_id, station_ids, symptom}]}`. Erro sempre `{"error": {"code", "message", "details"}}` (door 3). `POST /orders` aceita qualquer número em `quantity` (`StrictInt | StrictFloat`) para que `0`, `-5` e `1.5` cheguem ao `sim/` e voltem como `422 invalid_quantity`; texto ou booleano é `422 invalid_request`. A PCP é a rota `/games/<game_id>/pcp`, aberta pelas abas Factory / PCP da barra de cima.
 
 ## Landing
 

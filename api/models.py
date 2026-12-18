@@ -2,7 +2,7 @@
 
 from typing import Annotated, Any, Literal
 
-from pydantic import BaseModel, Field, StrictInt
+from pydantic import BaseModel, Field, StrictFloat, StrictInt
 
 
 class LevelOut(BaseModel):
@@ -56,7 +56,35 @@ class GameOut(BaseModel):
     shift: Literal["T1", "T2", "T3"] | None
     last_shift_id: str | None
     lines: list[LineOut]
+    skus: list[str] = Field(description="The SKUs an order can make")
     open_incidents: list[IncidentOut]
+
+
+class OrderCreate(BaseModel):
+    sku_id: str
+    line_id: str
+    # Any number reaches sim/, which answers invalid_quantity for 0, -3 or 1.5 (criterion 27).
+    quantity: StrictInt | StrictFloat
+
+
+class OrderOut(BaseModel):
+    order_id: str
+    sku_id: str
+    line_id: str
+    quantity: int
+    produced: int
+    status: Literal["planned", "running", "completed", "cancelled"]
+    position: int = Field(description="Place in the line's queue; the line makes the lowest first")
+    cancellable: bool = Field(description="Only an order the player planned, while still planned")
+
+
+class LotOut(BaseModel):
+    lot_id: str
+    material: Literal["DOUGH", "FILL", "FILM", "BOX"]
+    status: Literal["released", "in_use", "consumed"]
+    quantity: float
+    remaining: float
+    unit: Literal["kg", "roll", "unit"]
 
 
 class ErrorDetail(BaseModel):

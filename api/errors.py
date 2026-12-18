@@ -8,6 +8,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
+from sim.pcp import (
+    InvalidQuantity,
+    LineNotFound,
+    OrderNotCancellable,
+    OrderNotFound,
+    SkuNotFound,
+)
 from sim.store import (
     DatabaseUnavailable,
     GameFinished,
@@ -24,6 +31,15 @@ DOMAIN_ERRORS: dict[type[Exception], tuple[int, str, str]] = {
     GameNotFound: (404, "game_not_found", "This game does not exist."),
     DatabaseUnavailable: (503, "database_unavailable", "The database is not answering."),
     GameFinished: (409, "game_finished", "This game has no shifts left."),
+    SkuNotFound: (422, "sku_not_found", "This SKU does not exist."),
+    LineNotFound: (422, "line_not_found", "This line does not exist."),
+    InvalidQuantity: (422, "invalid_quantity", "The quantity must be a whole number above 0."),
+    OrderNotFound: (404, "order_not_found", "This order does not exist."),
+    OrderNotCancellable: (
+        409,
+        "order_not_cancellable",
+        "Only a planned order made in the PCP can be cancelled.",
+    ),
 }
 HTTP_CODES = {404: "not_found", 405: "method_not_allowed"}
 

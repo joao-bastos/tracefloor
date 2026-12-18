@@ -1,17 +1,19 @@
 import { useTranslation } from 'react-i18next'
-import { Link } from 'react-router'
+import { Link, NavLink, useMatch } from 'react-router'
 import { chooseLanguage, LANGUAGES } from '../i18n'
 
 const LABEL = { en: 'EN', 'pt-BR': 'PT-BR' }
 
 export function TopBar() {
   const { t, i18n } = useTranslation()
+  const gameId = useMatch('/games/:gameId/*')?.params.gameId
   return (
     <header className="border-b-2 border-outline bg-surface">
-      <div className="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-2 md:px-6">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-2 md:px-6">
         <Link to="/" aria-label={t('app.home')} className="font-display text-xl font-bold">
           {t('app.name')}
         </Link>
+        {gameId && <GameNav gameId={gameId} />}
         <div role="group" aria-label={t('app.language')} className="flex">
           {LANGUAGES.map((language) => (
             <button
@@ -28,5 +30,23 @@ export function TopBar() {
         </div>
       </div>
     </header>
+  )
+}
+
+const TAB =
+  'flex min-h-11 flex-1 items-center justify-center border-2 border-outline px-4 font-semibold first:rounded-l-box last:-ml-0.5 last:rounded-r-box hover:bg-surface-sunken aria-[current=page]:bg-outline aria-[current=page]:text-surface md:flex-none'
+
+/** On a phone the tabs take a row of their own, under the name and the language. */
+function GameNav({ gameId }: { gameId: string }) {
+  const { t } = useTranslation()
+  return (
+    <nav aria-label={t('nav.label')} className="order-last flex w-full md:order-none md:w-auto">
+      <NavLink end to={`/games/${gameId}`} className={TAB}>
+        {t('nav.factory')}
+      </NavLink>
+      <NavLink end to={`/games/${gameId}/pcp`} className={TAB}>
+        {t('nav.pcp')}
+      </NavLink>
+    </nav>
   )
 }
