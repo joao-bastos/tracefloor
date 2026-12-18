@@ -27,6 +27,7 @@ Features follow the `tlc-spec-lean` skill: plan, build slice by slice, review.
 | `make setup` | Once in every new clone or worktree: it starts with no dependencies |
 | `make check` | While you work. Seconds, no database. A hook runs it when you try to finish |
 | `make verify` | Before you deliver. Needs Docker running; starts the local database itself |
+| `make tidy` | Deletes local branches already merged into `main`. A hook runs it when a conversation starts |
 | `npm --prefix web run gen:api` | After you change an API model or route |
 | `supabase migration up` | After you add a migration; local only, never with `--remote`. Never edit one already on `main`: add another |
 | `uv add --dev <package>`, `npm --prefix web install -D <package>` | To add a development dependency |
