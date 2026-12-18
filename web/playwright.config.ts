@@ -6,8 +6,13 @@ const WEB_PORT = 5199
 export default defineConfig({
   testDir: 'e2e',
   forbidOnly: true,
-  reporter: 'list',
-  use: { baseURL: `http://127.0.0.1:${WEB_PORT}`, locale: 'en-US' },
+  // On CI, also an HTML report with a trace of each failure, uploaded when the run fails.
+  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  use: {
+    baseURL: `http://127.0.0.1:${WEB_PORT}`,
+    locale: 'en-US',
+    trace: process.env.CI ? 'retain-on-failure' : 'off',
+  },
   projects: [
     { name: 'desktop', use: { viewport: { width: 1440, height: 900 } } },
     { name: 'mobile', use: { viewport: { width: 390, height: 844 } } },
