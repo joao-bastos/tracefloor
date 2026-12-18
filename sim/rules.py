@@ -10,7 +10,7 @@ from typing import Literal
 StationStatus = Literal["ok", "alert", "stopped", "idle"]
 DowntimeClass = Literal["unplanned", "planned"]
 
-STOPPED_MINUTES = 61
+STOPPED_MINUTES = 60
 ALERT_MINUTES = 15
 ALERT_SCRAP_RATE = 0.03
 HIGH_SCRAP = "high_scrap"
