@@ -34,5 +34,5 @@ db:
 
 # Two conversations can pick the same next AD number; this catches it before the merge.
 decisions:
-	@dups=$$(grep -oE '^\| AD-[0-9]+ ' .specs/STATE.md | sort | uniq -d); \
+	@dups=$$(grep -oE '^\| AD-[0-9]+ ' .specs/STATE.md | cut -d' ' -f2 | sort | uniq -d); \
 	test -z "$$dups" || { echo "Duplicate decision numbers in .specs/STATE.md:" $$dups; exit 1; }

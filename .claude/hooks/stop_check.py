@@ -46,7 +46,7 @@ def load(path):
     try:
         with open(path) as file:
             return json.load(file)
-    except OSError, ValueError:
+    except (OSError, ValueError):
         return {}
 
 
@@ -73,7 +73,7 @@ def main():
             .strip()
         )
         current = fingerprint(root)
-    except subprocess.CalledProcessError, OSError:
+    except (subprocess.CalledProcessError, OSError):
         return  # not a git checkout: nothing to check
 
     state = load(state_path)
