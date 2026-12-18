@@ -1,6 +1,6 @@
 # O harness de desenvolvimento
 
-**Versão 1.0, 18/12/2026.** English: [harness.md](harness.md). Os dois arquivos dizem a mesma
+**Versão 1.1, 18/12/2026.** English: [harness.md](harness.md). Os dois arquivos dizem a mesma
 coisa; mude os dois juntos.
 
 O harness é tudo o que fica em volta do agente de código para ele entregar uma fatia inteira com
@@ -32,6 +32,7 @@ flowchart LR
 | Entrega | Agente | O `make verify` e o modelo de PR |
 | Prova | GitHub | O CI roda o `make verify` numa máquina limpa |
 | Merge | João | Uma regra de permissão pede o ok dele na tela |
+| Limpeza | GitHub, o app, um hook | A branch, o worktree e a branch local somem sozinhos |
 
 ## Parte 1: o contrato e as checagens
 
@@ -61,6 +62,7 @@ de checagens mora num lugar só, o `Makefile` (AD-015).
 | `make check` | AD duplicado, lint e formatação do ruff, testes das regras, lint do front (ESLint, tokens do tema, tipos da API contra a API), checagem de tipos e build, testes unitários do front | uns 4 s | nada |
 | `make verify` | o `make check`, todos os testes Python num banco descartável, testes de navegador em desktop e celular | uns 51 s | Docker, ou um banco em `TEST_DATABASE_URL` |
 | `make setup` | `uv sync`, `npm ci`, o navegador do Playwright | uns 2 s com cache | internet |
+| `make tidy` | apaga as branches locais que já entraram na `main` | uns 1 s | internet |
 
 Os testes nunca tocam nos jogos salvos do João: cada execução cria um banco descartável e o apaga no
 fim.
@@ -116,6 +118,22 @@ Uma conversa que altera arquivos trabalha no próprio worktree do Git, então du
 dividem uma branch. Um worktree novo não tem dependências: o `make check` falha com
 `eslint: command not found` até o `make setup` rodar.
 
+### Limpeza depois do merge
+
+Um worktree ocupa uns 320 MB, 258 MB só de dependências do front, e cada fatia cria uma branch nova.
+Ninguém precisa lembrar de limpar:
+
+| O quê | Quem apaga | Quando |
+| --- | --- | --- |
+| A branch no GitHub | O GitHub: "Automatically delete head branches" está ligado | No merge |
+| O worktree | O app do Claude: "Arquivar automaticamente após merge ou fechamento do PR" está ligado. Ele arquiva a conversa, e o worktree volta para a reserva do app, que o reaproveita ou apaga | Quando o PR entra |
+| A branch local | O `make tidy`, que um hook `SessionStart` do `.claude/settings.json` roda sempre que uma conversa começa | Na conversa seguinte |
+
+O `make tidy` usa `git branch -d`, que recusa uma branch que não entrou na `main`, e pula uma branch
+ainda aberta num worktree. Trabalho que nunca chegou na `main` nunca é apagado. Arquivos que o Git
+ignora, como um `.env`, somem com o worktree arquivado: não guarde lá nada que o `make setup` não
+consiga refazer.
+
 ## Parte 3: CI e o pull request
 
 ### CI
@@ -164,6 +182,7 @@ O `gh pr create --body-file` pula o modelo, então o `AGENTS.md` manda o agente 
 
 | Versão | Data | Mudança | PR |
 | --- | --- | --- | --- |
+| 1.1 | 18/12/2026 | Limpeza depois do merge: `make tidy`, o hook, as configurações do GitHub e do app | [#6](https://github.com/joao-bastos/tracefloor/pull/6) |
 | 1.0 | 18/12/2026 | Este documento | [#4](https://github.com/joao-bastos/tracefloor/pull/4) |
 | — | 18/12/2026 | CI em cada PR e na `main`, modelo de PR (parte 3) | [#3](https://github.com/joao-bastos/tracefloor/pull/3) |
 | — | 17/12/2026 | Hook de encerramento, regras de permissão, checagem de AD, `make setup` (parte 2) | [#2](https://github.com/joao-bastos/tracefloor/pull/2) |

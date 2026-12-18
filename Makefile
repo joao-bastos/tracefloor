@@ -4,12 +4,13 @@
 NODE := $(if $(shell command -v fnm),fnm exec --,)
 NPM := $(NODE) npm --prefix web
 
-.PHONY: help setup check verify db decisions
+.PHONY: help setup check verify db decisions tidy
 
 help:
 	@echo "make setup   install dependencies; run it in every new clone or worktree"
 	@echo "make check   lint, types, build and fast tests (seconds, no database)"
 	@echo "make verify  check, then every test, with the database and a browser"
+	@echo "make tidy    delete local branches already merged into main"
 
 setup:
 	uv sync
@@ -31,6 +32,13 @@ verify: check db
 # Uses the Postgres in TEST_DATABASE_URL when it is set, or starts the local Supabase one.
 db:
 	@test -n "$$TEST_DATABASE_URL" || supabase db start
+
+# Deletes local branches already merged into main. git branch -d refuses anything unmerged, and a
+# branch still checked out in a worktree is skipped. A hook runs this when a conversation starts.
+tidy:
+	@git fetch --prune --quiet origin
+	@git for-each-ref --merged origin/main --format='%(refname:short)' refs/heads \
+		| grep -vx main | while read -r branch; do git branch -d "$$branch" 2>/dev/null || true; done
 
 # Two conversations can pick the same next AD number; this catches it before the merge.
 decisions:

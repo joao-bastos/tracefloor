@@ -1,6 +1,6 @@
 # The development harness
 
-**Version 1.0, 2026-12-18.** Português: [harness.pt-BR.md](harness.pt-BR.md). The two files say the
+**Version 1.1, 2026-12-18.** Português: [harness.pt-BR.md](harness.pt-BR.md). The two files say the
 same thing; change both together.
 
 The harness is everything around the coding agent that lets it deliver a whole slice with little
@@ -32,6 +32,7 @@ flowchart LR
 | Deliver | Agent | `make verify`, the PR template |
 | Prove | GitHub | CI runs `make verify` on a clean machine |
 | Merge | João | A permission rule asks him on screen |
+| Clean up | GitHub, the app, a hook | The branch, the worktree and the local branch go away on their own |
 
 ## Part 1: the contract and the checks
 
@@ -60,6 +61,7 @@ one place, the `Makefile` (AD-015).
 | `make check` | duplicate AD numbers, ruff lint and format, rule tests, web lint (ESLint, theme tokens, API types against the API), type check and build, web unit tests | about 4 s | nothing |
 | `make verify` | `make check`, every Python test on a throwaway database, browser tests on desktop and mobile | about 51 s | Docker, or a database in `TEST_DATABASE_URL` |
 | `make setup` | `uv sync`, `npm ci`, the Playwright browser | about 2 s once cached | network |
+| `make tidy` | deletes local branches already merged into `main` | about 1 s | network |
 
 Tests never touch João's saved games: each run creates a throwaway database and drops it afterwards.
 
@@ -114,6 +116,22 @@ A conversation that changes files works in its own git worktree, so two conversa
 branch. A new worktree has no dependencies: `make check` fails with `eslint: command not found`
 until `make setup` runs.
 
+### Cleaning up after a merge
+
+A worktree takes about 320 MB, 258 MB of it the web dependencies, and every slice makes a new
+branch. Nobody has to remember to clean up:
+
+| What | Removed by | When |
+| --- | --- | --- |
+| The branch on GitHub | GitHub: "Automatically delete head branches" is on | At the merge |
+| The worktree | The Claude app: "Auto-archive after PR merge or close" is on. It archives the session, and the worktree goes back to the app's reuse pool, which it reuses or removes | When the PR merges |
+| The local branch | `make tidy`, which a `SessionStart` hook in `.claude/settings.json` runs whenever a conversation starts | The next conversation |
+
+`make tidy` uses `git branch -d`, which refuses a branch that is not merged, and it skips a branch
+still open in a worktree. Work that never reached `main` is never deleted. Git ignores files such as
+`.env` in an archived worktree, and they are lost: keep nothing there that `make setup` cannot
+rebuild.
+
 ## Part 3: CI and the pull request
 
 ### CI
@@ -163,6 +181,7 @@ its sections.
 
 | Version | Date | Change | PR |
 | --- | --- | --- | --- |
+| 1.1 | 2026-12-18 | Cleanup after a merge: `make tidy`, its hook, the GitHub and app settings | [#6](https://github.com/joao-bastos/tracefloor/pull/6) |
 | 1.0 | 2026-12-18 | This document | [#4](https://github.com/joao-bastos/tracefloor/pull/4) |
 | — | 2026-12-18 | CI on every PR and on `main`, PR template (part 3) | [#3](https://github.com/joao-bastos/tracefloor/pull/3) |
 | — | 2026-12-17 | Stop hook, permission rules, duplicate AD check, `make setup` (part 2) | [#2](https://github.com/joao-bastos/tracefloor/pull/2) |
