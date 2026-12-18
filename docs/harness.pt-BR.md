@@ -1,6 +1,6 @@
 # O harness de desenvolvimento
 
-**Versão 1.1, 18/12/2026.** English: [harness.md](harness.md). Os dois arquivos dizem a mesma
+**Versão 1.2, 18/12/2026.** English: [harness.md](harness.md). Os dois arquivos dizem a mesma
 coisa; mude os dois juntos.
 
 O harness é tudo o que fica em volta do agente de código para ele entregar uma fatia inteira com
@@ -46,8 +46,13 @@ O único arquivo que todo agente de código lê; o `CLAUDE.md` só o importa (AD
   em toda chave, tipos da API gerados, códigos em vez de textos, uma IA que nunca vê a resposta.
 - **O que você pode fazer:** três colunas. *Faça* (branch, código, testes, commit, push da branch,
   abrir PR); *decida e registre* (nomes, estrutura, escolhas reversíveis, dependências de
-  desenvolvimento); *pare e pergunte* (critérios aprovados, nuvem, deploy, dinheiro, dependências do
-  app, segredos, merge).
+  desenvolvimento, ajustes na Surface aprovada); *pare e pergunte* (critérios aprovados e portas
+  sem volta, nuvem, deploy, dinheiro, dependências do app, segredos, merge).
+- **Ajustes na Surface são revisados no PR, não no meio da construção.** No piloto do S2, o agente
+  mudou cinco detalhes da API aprovada sem perguntar antes. O João escolheu manter o trabalho
+  fluindo: o agente ajusta a Surface enquanto constrói e lista cada mudança, com antes e depois, no
+  PR. O João aprova junto com o merge, e o que ele recusar é desfeito antes. O custo é retrabalho
+  quando ele recusa; no começo, com mudanças pequenas, sai mais barato que parar no meio.
 - **Quando travar:** três tentativas falhas no mesmo erro, então para e explica. As perguntas vêm
   todas juntas.
 - **Pronto significa:** cinco condições que um PR cumpre antes de o João ser chamado para o merge.
@@ -157,7 +162,7 @@ O `.github/workflows/ci.yml` roda o `make verify` em cada pull request e em cada
 ### O modelo de pull request
 
 O `.github/pull_request_template.md` abre cada PR com as seções do "Pronto significa": o que mudou,
-qual teste prova cada critério, como testar, o que o João precisa entender e uma pergunta para ele.
+as mudanças na Surface aprovada (antes e depois), qual teste prova cada critério, como testar, o que o João precisa entender e uma pergunta para ele.
 O `gh pr create --body-file` pula o modelo, então o `AGENTS.md` manda o agente seguir as seções.
 
 ## O que ficou de fora, de propósito
@@ -169,6 +174,7 @@ O `gh pr create --body-file` pula o modelo, então o `AGENTS.md` manda o agente 
 | `make verify` no hook de encerramento | 51 s a cada vez é atrito; ele roda antes de cada PR e no CI | Não planejado |
 | Dois `make verify` ao mesmo tempo | Usam as mesmas portas, 8123 e 5199, então um falha | Se começar a atrapalhar |
 | Preview por PR | Mexe na conta da Vercel | Decisão separada |
+| Pedido de ok na tela sempre que a API muda | O João prefere revisar as mudanças na Surface no PR | Se uma mudança recusada um dia custar retrabalho de verdade |
 | Auto-fix do CI, merge automático, agentes em paralelo | O ciclo básico precisa se provar antes | Depois do piloto do S2 |
 
 ## Como mudar o harness
@@ -182,6 +188,7 @@ O `gh pr create --body-file` pula o modelo, então o `AGENTS.md` manda o agente 
 
 | Versão | Data | Mudança | PR |
 | --- | --- | --- | --- |
+| 1.2 | 18/12/2026 | Ajustes na Surface revisados no PR, com seção própria no modelo | [#7](https://github.com/joao-bastos/tracefloor/pull/7) |
 | 1.1 | 18/12/2026 | Limpeza depois do merge: `make tidy`, o hook, as configurações do GitHub e do app | [#6](https://github.com/joao-bastos/tracefloor/pull/6) |
 | 1.0 | 18/12/2026 | Este documento | [#4](https://github.com/joao-bastos/tracefloor/pull/4) |
 | — | 18/12/2026 | CI em cada PR e na `main`, modelo de PR (parte 3) | [#3](https://github.com/joao-bastos/tracefloor/pull/3) |

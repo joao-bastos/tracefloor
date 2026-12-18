@@ -52,11 +52,16 @@ bare `npm`. The `make` commands already pick the right one.
 
 | Do it | Decide and record it | Stop and ask |
 | --- | --- | --- |
-| Create a branch, write code and tests | Names and internal structure | Change an approved criterion |
+| Create a branch, write code and tests | Names and internal structure | Change an approved criterion or one-way door |
 | Commit, and push the branch | A reversible choice inside the plan | Cloud database, deploy, anything that costs money |
-| Open a pull request | A development dependency | An app dependency, secrets, merging |
+| Open a pull request | A development dependency, an adjustment to the approved Surface | An app dependency, secrets, merging |
 
-- "Approved criterion" covers everything João approved in the plan, its Surface and Landing too.
+- "Approved criterion" is a criterion of the plan; a "one-way door" is a row of its Landing. Both
+  need João's answer before the change is built.
+- The Surface (routes, fields, statuses, errors, validation) may be adjusted while you build,
+  without stopping. List every adjustment, before and after, in the pull request section
+  "Mudanças na Surface aprovada", and ask about them in its question. João approves them with
+  the merge; whatever he refuses is undone before it.
 - Record a choice in the pull request, and keep the plan true as the skill asks. If later features
   must follow it, add it to `STATE.md`.
 - Never commit to `main`. Never print a secret or ask for one in the chat.
