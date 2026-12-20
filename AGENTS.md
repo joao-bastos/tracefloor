@@ -17,6 +17,7 @@ this file are in English.
 | `.specs/features/*/plan.md` | What each feature must do. `base` is the current one; `backend-phase-1` is suspended |
 | `docs/` | The original idea and front-end design. Where they disagree with `STATE.md`, `STATE.md` wins |
 | `docs/harness.md` | How the agent is guided, checked and stopped. Change it, and its `pt-BR` copy, with the harness |
+| `docs/conceitos.md` | João's notebook, in Portuguese: each concept already applied in `main`, where it lives and the test that proves it |
 
 Features follow the `tlc-spec-lean` skill: plan, build slice by slice, review.
 
@@ -92,3 +93,6 @@ request of its last slice, before João is asked to merge it.
 5. The pull request says what changed, which test proves each criterion, how to try it, and what
    João needs to understand, ending with one question for him to answer. Follow the sections of
    `.github/pull_request_template.md`; `gh pr create --body-file` does not fill them in for you.
+6. A pull request that applies a concept not yet in `docs/conceitos.md` adds its entry, in the
+   file's format and with a line in its index. Only what the pull request applies goes in, never
+   what is still a plan.
