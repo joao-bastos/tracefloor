@@ -4,6 +4,8 @@ from typing import Annotated, Any, Literal
 
 from pydantic import BaseModel, Field, StrictFloat, StrictInt
 
+from ai.dossier import Dossier
+
 
 class LevelOut(BaseModel):
     level_id: str
@@ -85,6 +87,26 @@ class LotOut(BaseModel):
     quantity: float
     remaining: float
     unit: Literal["kg", "roll", "unit"]
+
+
+class ToolCallOut(BaseModel):
+    name: str
+    arguments: dict[str, Any]
+    row_count: int = Field(description="Records the tool returned to the model")
+
+
+class TriageMeta(BaseModel):
+    model: str
+    tool_calls: list[ToolCallOut]
+    input_tokens: int
+    output_tokens: int
+    latency_ms: int
+
+
+class TriageOut(Dossier):
+    run_id: str
+    incident_id: str
+    meta: TriageMeta
 
 
 class ErrorDetail(BaseModel):

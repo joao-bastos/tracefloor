@@ -8,6 +8,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
+from ai.triage import IncidentNotFound, LLMNotConfigured, TriageFailed
 from sim.pcp import (
     InvalidQuantity,
     LineNotFound,
@@ -40,6 +41,18 @@ DOMAIN_ERRORS: dict[type[Exception], tuple[int, str, str]] = {
         "order_not_cancellable",
         "Only a planned order made in the PCP can be cancelled.",
     ),
+    IncidentNotFound: (404, "incident_not_found", "This incident does not exist."),
+    LLMNotConfigured: (503, "llm_not_configured", "No AI model is configured."),
+}
+# A triage that ran and gave no dossier, by the code ai/ gives it.
+TRIAGE_ERRORS: dict[str, tuple[int, str]] = {
+    "dossier_missing": (502, "The model answered without a dossier."),
+    "dossier_invalid": (502, "The model's dossier does not follow the contract."),
+    "invented_id": (502, "The model cited records that do not exist."),
+    "tool_call_limit": (502, "The model used all its tool calls and gave no dossier."),
+    "llm_unavailable": (502, "The AI model is not answering."),
+    "llm_rate_limited": (503, "The AI model's usage limit was reached."),
+    "triage_timeout": (504, "The triage took too long."),
 }
 HTTP_CODES = {404: "not_found", 405: "method_not_allowed"}
 
@@ -57,6 +70,11 @@ def add_error_handlers(app: FastAPI) -> None:
 
     for error in DOMAIN_ERRORS:
         app.add_exception_handler(error, domain_error)
+
+    @app.exception_handler(TriageFailed)
+    async def triage_failed(_: Request, exc: TriageFailed) -> JSONResponse:
+        status, message = TRIAGE_ERRORS[exc.code]
+        return error_response(status, exc.code, message, exc.details)
 
     @app.exception_handler(RequestValidationError)
     async def invalid_request(_: Request, exc: RequestValidationError) -> JSONResponse:
