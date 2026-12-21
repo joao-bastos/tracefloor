@@ -14,7 +14,7 @@ this file are in English.
 | `web/` | Shows and translates. No game rule. Look: `web/DESIGN.md` |
 | `supabase/migrations/` | The database schema |
 | `.specs/STATE.md` | Decisions (AD-NNN). Read it before you design anything |
-| `.specs/features/*/plan.md` | What each feature must do. `base` is the current one; `backend-phase-1` is suspended |
+| `.specs/features/*/plan.md` | What each feature must do. `base` is built; `ai-triage-phase-1` is being planned; `backend-phase-1` is retired |
 | `docs/` | The original idea and front-end design. Where they disagree with `STATE.md`, `STATE.md` wins |
 | `docs/harness.md` | How the agent is guided, checked and stopped. Change it, and its `pt-BR` copy, with the harness |
 | `docs/conceitos.md` | João's notebook, in Portuguese: each concept already applied in `main`, where it lives and the test that proves it |
