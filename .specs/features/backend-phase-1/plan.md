@@ -1,6 +1,8 @@
 # Backend Phase 1 — simulador, API, triagem read-only e primeiros evals
 
 > **Suspenso em 2026-12-14:** a base (simulador, MES, API, modo simples, PCP) foi replanejada em `.specs/features/base/plan.md`. A parte de IA deste plano volta como próxima feature.
+>
+> **Aposentado em 2026-12-20:** a parte de IA foi para `.specs/features/ai-triage-phase-1/plan.md`.
 
 **Approved**: <escrito quando o João aprovar>
 **Settled mid-build:** none

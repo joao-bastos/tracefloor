@@ -1,4 +1,4 @@
-"""HTTP routes. They translate requests to sim/ and back; no game rule lives here."""
+"""HTTP routes. They translate requests to sim/ and ai/ and back; no game rule lives here."""
 
 import os
 from pathlib import Path
@@ -6,8 +6,19 @@ from typing import Any
 
 from fastapi import FastAPI
 
+from ai.llm import LLMClient
+from ai.triage import triage
 from api.errors import add_error_handlers
-from api.models import ErrorOut, GameCreate, GameOut, LevelOut, LotOut, OrderCreate, OrderOut
+from api.models import (
+    ErrorOut,
+    GameCreate,
+    GameOut,
+    LevelOut,
+    LotOut,
+    OrderCreate,
+    OrderOut,
+    TriageOut,
+)
 from sim.engine import run_shift
 from sim.levels import LEVEL_ORDER, LEVELS
 from sim.pcp import cancel_order, create_order, list_lots, list_orders
@@ -27,7 +38,10 @@ def _errors(*statuses: int) -> dict[int | str, dict[str, Any]]:
     return {status: {"model": ErrorOut} for status in statuses}
 
 
-def create_app(database_url: str = DATABASE_URL, web_dist: Path = WEB_DIST) -> FastAPI:
+def create_app(
+    database_url: str = DATABASE_URL, web_dist: Path = WEB_DIST, llm: LLMClient | None = None
+) -> FastAPI:
+    """Without an `llm` the game works and a triage answers llm_not_configured."""
     app = FastAPI(title="TraceFloor API")
     store = GameStore(database_url)
     add_error_handlers(app)
@@ -84,6 +98,15 @@ def create_app(database_url: str = DATABASE_URL, web_dist: Path = WEB_DIST) -> F
     @app.get("/api/games/{game_id}/lots", response_model=list[LotOut], responses=_errors(404, 503))
     def get_lots(game_id: str) -> Any:
         return list_lots(store, game_id)
+
+    @app.post(
+        "/api/games/{game_id}/incidents/{incident_id}/triage",
+        status_code=201,
+        response_model=TriageOut,
+        responses=_errors(404, 502, 503, 504),
+    )
+    def triage_incident(game_id: str, incident_id: str) -> Any:
+        return triage(store, llm, game_id, incident_id)
 
     # The built web app, for every path the API does not own. In development Vite serves it.
     app.frontend("/", directory=web_dist, fallback="index.html", check_dir=False)

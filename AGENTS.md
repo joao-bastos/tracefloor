@@ -1,8 +1,7 @@
 # TraceFloor
 
-A playable mini-MES of a fictional cookie factory. An AI agent that investigates its incidents
-comes next; there is no AI code yet. The owner, João, builds it to learn: work he cannot explain
-is not delivered. Talk to him in Portuguese, pull requests and plans included; code, commits and
+A playable mini-MES of a fictional cookie factory, and an AI agent that investigates its incidents,
+now being built. The owner, João, builds it to learn: work he cannot explain is not delivered. Talk to him in Portuguese, pull requests and plans included; code, commits and
 this file are in English.
 
 ## Where things are
@@ -10,11 +9,12 @@ this file are in English.
 | Path | What lives there |
 | --- | --- |
 | `sim/` | Every game rule. `rules.py` holds station status and OEE, `engine.py` runs a shift, `levels.py` declares the levels, `store.py` talks to Postgres |
-| `api/` | HTTP only: translates requests to `sim/` and back |
+| `ai/` | The triage. `triage.py` runs the loop and its limits, `tools.py` reads the MES, `dossier.py` is the contract, `ids.py` the guardrail, `llm/` the model port and its adapters |
+| `api/` | HTTP only: translates requests to `sim/` and `ai/` and back |
 | `web/` | Shows and translates. No game rule. Look: `web/DESIGN.md` |
 | `supabase/migrations/` | The database schema |
 | `.specs/STATE.md` | Decisions (AD-NNN). Read it before you design anything |
-| `.specs/features/*/plan.md` | What each feature must do. `base` is the current one; `backend-phase-1` is suspended |
+| `.specs/features/*/plan.md` | What each feature must do. `base` is built; `ai-triage-phase-1` is being built; `backend-phase-1` is retired |
 | `docs/` | The original idea and front-end design. Where they disagree with `STATE.md`, `STATE.md` wins |
 | `docs/harness.md` | How the agent is guided, checked and stopped. Change it, and its `pt-BR` copy, with the harness |
 | `docs/conceitos.md` | João's notebook, in Portuguese: each concept already applied in `main`, where it lives and the test that proves it |
@@ -47,6 +47,8 @@ bare `npm`. The `make` commands already pick the right one.
 - The API returns stable codes, never display labels. The web app translates them, in `en` and
   `pt-BR` (AD-003).
 - The AI never reads the `app` schema nor receives `level_id`: it names the planted cause (AD-012).
+  Its tools read as the `mes_reader` role, and what it produces goes to the `ai` schema (AD-024).
+- No provider SDK is imported outside `ai/llm/` (AD-001).
 - A test changes only when the criterion it proves changes, never to make it pass.
 
 ## What you may do
