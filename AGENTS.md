@@ -55,46 +55,55 @@ bare `npm`. The `make` commands already pick the right one.
 
 | Do it | Decide and record it | Stop and ask |
 | --- | --- | --- |
-| Create a branch, write code and tests | Names and internal structure | Change an approved criterion or one-way door |
-| Commit, and push the branch | A reversible choice inside the plan | Cloud database, deploy, anything that costs money |
-| Open a pull request | A development dependency, an adjustment to the approved Surface | An app dependency, secrets, merging |
+| Create a branch, write code and tests | Names and internal structure | Approve a feature's initial `plan.md` |
+| Commit each slice, and push the branch | A reversible choice inside the plan | Change an approved criterion or one-way door |
+| Open a PR, wait for green CI, and merge once the merge gate passes (AD-025) | A development dependency, an adjustment to the approved Surface | Cloud database, deploy, anything that costs money, an app dependency, secrets |
 
 - "Approved criterion" is a criterion of the plan; a "one-way door" is a row of its Landing. Both
   need João's answer before the change is built.
 - The Surface (routes, fields, statuses, errors, validation) may be adjusted while you build,
   without stopping. List every adjustment, before and after, in the pull request section
-  "Mudanças na Surface aprovada", and ask about them in its question. João approves them with
-  the merge; whatever he refuses is undone before it.
+  "Mudanças na Surface aprovada".
 - Record a choice in the pull request, and keep the plan true as the skill asks. If later features
   must follow it, add it to `STATE.md`.
 - Never commit to `main`. Never print a secret or ask for one in the chat.
 - A conversation that changes files works in its own worktree, so two conversations never share a
   branch.
-- `.claude/settings.json` asks João before a merge, a deploy or a cloud database command, and
-  refuses a force push. Its rules are a safety net, not the permission: the table still decides.
-- This table overrides the skill where the two differ, such as on pushing a branch.
+- `.agents/hooks.json` (Antigravity) and `.claude/settings.json` (Claude Code) run
+  `.agents/hooks/guard_command.py` before shell commands and `make check` on Stop (AD-017, AD-025).
+  They refuse force push and direct push to `main`, ask João before cloud/deploy/destructive
+  Supabase commands, and gate `gh pr merge` on a clean worktree, green `CI / verify`, and—for
+  features—recorded `tlc-spec-lean` review and fix pass. Their rules are a safety net, not the
+  permission: the table still decides.
+- This table overrides the skill where the two differ, such as on pushing and merging.
 - Commits follow Conventional Commits, with no `Co-Authored-By` or other agent trailer.
 
 ## When you are stuck
 
-- Three failed attempts at the same error: stop, and show what you tried and what you think it is.
-  The stop hook follows the same limit: after three red `make check` runs in a row it lets you
-  finish, and warns João.
+- Three failed attempts at the same error (local or CI): stop, and show what you tried and what you
+  think it is. The stop hook follows the same limit: after three red `make check` runs in a row it
+  lets you finish, and warns João.
 - Missing an answer from João: finish what does not depend on it, then ask everything at once.
 
 ## Done means
 
-Each slice is one pull request. The skill's review and fix pass run once per feature, in the pull
-request of its last slice, before João is asked to merge it.
+Once a feature's `plan.md` is approved, build all its vertical slices in sequence in **one feature
+branch and one pull request** (AD-025): one verified commit per slice (`S1`, `S2`, ...), validated
+with `check_commit.py`, followed by the fresh-subagent `tlc-spec-lean` review and one fix pass
+before merging.
 
 1. Each criterion has a test that fails when the rule is wrong.
-2. `make verify` passes, and you say so with its result.
-3. A changed screen was used in a browser, on desktop and mobile sizes.
-4. Everything is committed and pushed, the pull request is open, and its CI run is green
-   (`gh pr checks --watch`). CI runs `make verify` on GitHub; it warns, it does not block a merge.
-5. The pull request says what changed, which test proves each criterion, how to try it, and what
-   João needs to understand, ending with one question for him to answer. Follow the sections of
-   `.github/pull_request_template.md`; `gh pr create --body-file` does not fill them in for you.
+2. `make verify` passes locally, and you say so with its result.
+3. Every changed screen was used in a browser, on desktop (1440 px) and mobile (390 px) sizes.
+4. For a feature, a fresh subagent ran the `tlc-spec-lean` review, its fix pass is done, and both
+   `**Review**:` and `**Fix pass**:` are recorded in `plan.md`.
+5. Everything is committed and pushed, the pull request is open with every section of
+   `.github/pull_request_template.md` filled in (what changed, Surface adjustments, criterion
+   proofs, how to try it, what João needs to understand), and its CI run is green
+   (`gh pr checks --watch`).
 6. A pull request that applies a concept not yet in `docs/conceitos.md` adds its entry, in the
    file's format and with a line in its index. Only what the pull request applies goes in, never
    what is still a plan.
+7. Once all checks above pass, merge via `gh pr merge --squash` (guarded by the merge gate) and
+   present a concise learning summary to João. Only stop before merging if a guardrail blocks you or
+   a decision falls into "Stop and ask".
