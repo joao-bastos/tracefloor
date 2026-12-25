@@ -1,5 +1,6 @@
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Lock } from 'lucide-react'
+import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { api, type Level } from '../api/client'
@@ -8,11 +9,20 @@ import { ErrorBanner } from '../components/ErrorBanner'
 export function Entry() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const [sandboxSeed, setSandboxSeed] = useState('')
   const levels = useQuery({ queryKey: ['levels'], queryFn: api.levels })
   const start = useMutation({
-    mutationFn: api.createGame,
+    mutationFn: (vars: { levelId: string; seed?: number }) => api.createGame(vars.levelId, vars.seed),
     onSuccess: (game) => navigate(`/games/${game.game_id}`),
   })
+
+  const startSandbox = () => {
+    if (start.isPending) return
+    const trimmed = sandboxSeed.trim()
+    const parsed = trimmed === '' ? undefined : Number(trimmed)
+    const validSeed = parsed !== undefined && Number.isInteger(parsed) && parsed >= 0 ? parsed : undefined
+    start.mutate({ levelId: 'sandbox', seed: validSeed })
+  }
 
   return (
     <main className="mx-auto grid max-w-7xl gap-6 px-4 py-6 md:px-6">
@@ -23,6 +33,36 @@ export function Entry() {
       {start.error && (
         <ErrorBanner error={start.error} onRetry={() => start.mutate(start.variables)} />
       )}
+      <section aria-labelledby="sandbox-heading" className="card grid gap-4 md:flex md:items-end md:justify-between">
+        <div className="grid gap-1">
+          <h2 id="sandbox-heading" className="text-xl">
+            {t('entry.sandbox.title')}
+          </h2>
+          <p className="max-w-2xl text-text-secondary">{t('entry.sandbox.description')}</p>
+        </div>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="grid gap-1 text-sm">
+            <span className="font-medium text-text-secondary">{t('entry.sandbox.seed')}</span>
+            <input
+              type="number"
+              min={0}
+              step={1}
+              value={sandboxSeed}
+              placeholder={t('entry.sandbox.seedPlaceholder')}
+              onChange={(event) => setSandboxSeed(event.target.value)}
+              className="min-h-11 w-32 rounded-box border-2 border-outline bg-surface px-3 font-mono text-sm"
+            />
+          </label>
+          <button
+            type="button"
+            className="btn btn-primary"
+            aria-disabled={start.isPending}
+            onClick={startSandbox}
+          >
+            {start.isPending ? t('entry.sandbox.starting') : t('entry.sandbox.start')}
+          </button>
+        </div>
+      </section>
       {levels.isPending && <p role="status">{t('entry.loading')}</p>}
       {levels.error && <ErrorBanner error={levels.error} onRetry={() => void levels.refetch()} />}
       {levels.data && (
@@ -39,7 +79,7 @@ export function Entry() {
                 key={level.level_id}
                 level={level}
                 starting={start.isPending}
-                onStart={() => start.mutate(level.level_id)}
+                onStart={() => start.mutate({ levelId: level.level_id })}
               />
             ))}
           </ol>

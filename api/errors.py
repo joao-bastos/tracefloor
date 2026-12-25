@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
 from ai.triage import IncidentNotFound, LLMNotConfigured, TriageFailed
+from sim.engine import InvalidSteps
 from sim.pcp import (
     InvalidQuantity,
     LineNotFound,
@@ -32,6 +33,7 @@ DOMAIN_ERRORS: dict[type[Exception], tuple[int, str, str]] = {
     GameNotFound: (404, "game_not_found", "This game does not exist."),
     DatabaseUnavailable: (503, "database_unavailable", "The database is not answering."),
     GameFinished: (409, "game_finished", "This game has no shifts left."),
+    InvalidSteps: (422, "invalid_steps", "Steps must be a whole number between 1 and 32."),
     SkuNotFound: (422, "sku_not_found", "This SKU does not exist."),
     LineNotFound: (422, "line_not_found", "This line does not exist."),
     InvalidQuantity: (422, "invalid_quantity", "The quantity must be a whole number above 0."),

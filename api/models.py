@@ -19,24 +19,33 @@ class GameCreate(BaseModel):
     seed: Annotated[StrictInt, Field(ge=0, le=2**31 - 1)] | None = None
 
 
+class TickAdvance(BaseModel):
+    # StrictInt rejects "1", 1.5, True (422 invalid_request); sim/ validates 1..32 (invalid_steps).
+    steps: StrictInt = 1
+
+
 class StationOut(BaseModel):
     station_id: str
     kind: Literal["forming", "flowpack", "inspection"]
     status: Literal["ok", "alert", "stopped", "idle"] | None = Field(
         description="null before the first shift"
     )
+    live_status: (
+        Literal["running", "stopped", "setup", "paused", "starved", "maintenance", "idle"] | None
+    ) = Field(description="Live status during the most recent 15-minute tick; null before tick 1")
     downtime_min: int
     symptom: str | None = Field(description="Main symptom when the status is alert or stopped")
 
 
 class LineOut(BaseModel):
     line_id: str
+    paused: bool = False
     oee: float | None
     availability: float | None
     performance: float | None
     quality: float | None
     scrap_rate: float | None
-    produced: int = Field(description="Good packs made in the last shift")
+    produced: int = Field(description="Good packs made in the current or last shift")
     stations: list[StationOut]
 
 
@@ -50,12 +59,17 @@ class IncidentOut(BaseModel):
 class GameOut(BaseModel):
     game_id: str
     level_id: str
+    mode: Literal["level", "sandbox"]
     seed: int
     status: Literal["running", "finished"]
-    shift_count: int
+    shift_count: int | None
     shifts_run: int
     day: int
     shift: Literal["T1", "T2", "T3"] | None
+    shift_minute: int
+    clock_time: str
+    shift_in_progress: bool
+    auto_replenish: bool
     last_shift_id: str | None
     lines: list[LineOut]
     skus: list[str] = Field(description="The SKUs an order can make")

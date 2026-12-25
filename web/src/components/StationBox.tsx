@@ -31,7 +31,23 @@ const LOOK = {
   },
 }
 
-export function StationBox({ station }: { station: Station }) {
+const LIVE_LOOK = {
+  running: 'border-outline-soft bg-surface-sunken text-text-secondary',
+  stopped: 'border-status-stopped bg-status-stopped-bg text-status-stopped-text font-semibold',
+  setup: 'border-status-alert-border bg-status-alert-bg text-status-alert-text',
+  paused: 'border-dashed border-outline-soft bg-surface-sunken text-text-secondary',
+  starved: 'border-status-stopped bg-status-stopped-bg text-status-stopped-text font-semibold',
+  maintenance: 'border-status-alert-border bg-status-alert-bg text-status-alert-text',
+  idle: 'border-dashed border-outline-soft bg-surface text-text-muted',
+}
+
+export function StationBox({
+  station,
+  shiftInProgress = false,
+}: {
+  station: Station
+  shiftInProgress?: boolean
+}) {
   const { t } = useTranslation()
   const status = station.status ?? 'notStarted'
   const { Icon, badge, box } = LOOK[status]
@@ -40,6 +56,7 @@ export function StationBox({ station }: { station: Station }) {
     <li
       data-testid={station.station_id}
       data-status={status}
+      data-live-status={station.live_status ?? undefined}
       className={`flex min-w-0 flex-col gap-2 rounded-box border-2 p-3 ${box}`}
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -52,6 +69,13 @@ export function StationBox({ station }: { station: Station }) {
         </span>
       </div>
       <h3 className="font-sans text-base font-semibold">{t(`station.kind.${station.kind}`)}</h3>
+      {shiftInProgress && station.live_status && (
+        <span
+          className={`self-start rounded-box border px-1.5 py-0.5 font-mono text-xs ${LIVE_LOOK[station.live_status]}`}
+        >
+          {t(`station.live.${station.live_status}`)}
+        </span>
+      )}
       {ran && (
         <p className="font-mono text-sm tabular-nums">
           {t('station.downtime', { minutes: station.downtime_min })}

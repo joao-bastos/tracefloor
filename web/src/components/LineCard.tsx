@@ -4,7 +4,15 @@ import type { Line } from '../api/client'
 import { integer, NO_VALUE, percent } from '../lib/format'
 import { StationBox } from './StationBox'
 
-export function LineCard({ line, started }: { line: Line; started: boolean }) {
+export function LineCard({
+  line,
+  started,
+  shiftInProgress = false,
+}: {
+  line: Line
+  started: boolean
+  shiftInProgress?: boolean
+}) {
   const { t, i18n } = useTranslation()
   const headingId = useId()
   const language = i18n.resolvedLanguage ?? 'en'
@@ -20,7 +28,11 @@ export function LineCard({ line, started }: { line: Line; started: boolean }) {
       <div className="grid gap-4 xl:grid-cols-[2fr_1fr]">
         <ol className="grid gap-3 md:grid-cols-3">
           {line.stations.map((station) => (
-            <StationBox key={station.station_id} station={station} />
+            <StationBox
+              key={station.station_id}
+              station={station}
+              shiftInProgress={shiftInProgress}
+            />
           ))}
         </ol>
         <dl className="grid grid-cols-2 gap-3">

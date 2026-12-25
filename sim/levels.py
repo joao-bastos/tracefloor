@@ -1,6 +1,7 @@
 """Levels: the starting plan of a game and the problem planted in it."""
 
 from dataclasses import dataclass
+from typing import Literal
 
 
 @dataclass(frozen=True)
@@ -21,13 +22,16 @@ class OrderSpec:
 @dataclass(frozen=True)
 class Level:
     level_id: str
-    shifts: int
-    difficulty: int
+    shifts: int | None
+    difficulty: int | None
     default_seed: int
     orders: tuple[OrderSpec, ...]
     lots: tuple[LotSpec, ...]
     # The planted cause. It stays in code and never reaches the game database.
-    defective_film_lot: str
+    defective_film_lot: str | None
+    mode: Literal["level", "sandbox"] = "level"
+    auto_replenish: bool = False
+    order_origin: Literal["level", "player"] = "level"
 
 
 def _lots(material: str, first: int, count: int, quantity: float, unit: str) -> list[LotSpec]:
@@ -62,7 +66,36 @@ FILM_LOT_DEFECT = Level(
     defective_film_lot="LOT-FILM-0042",
 )
 
+SANDBOX = Level(
+    level_id="sandbox",
+    shifts=None,
+    difficulty=None,
+    default_seed=42,
+    orders=tuple(
+        OrderSpec(line_id, sku_id, 45_000)
+        for line_id, skus in (
+            ("L1", ("SKU-CHOC", "SKU-MOR", "SKU-BAUN", "SKU-CHOC")),
+            ("L2", ("SKU-BAUN", "SKU-CHOC", "SKU-MOR", "SKU-BAUN")),
+        )
+        for sku_id in skus
+    ),
+    lots=(
+        *_lots("DOUGH", 11, 6, 6_000, "kg"),
+        *_lots("FILL", 21, 6, 3_000, "kg"),
+        *_lots("FILM", 39, 6, 2, "roll"),
+        *_lots("BOX", 51, 6, 4_000, "unit"),
+    ),
+    defective_film_lot=None,
+    mode="sandbox",
+    auto_replenish=True,
+    order_origin="player",
+)
+
+# Planted levels shown in GET /api/levels.
 LEVELS = {level.level_id: level for level in (FILM_LOT_DEFECT,)}
+
+# All playable level definitions (planted levels + continuous sandbox).
+PLAYABLE_LEVELS = {**LEVELS, SANDBOX.level_id: SANDBOX}
 
 # The five planted scenarios of docs/idea.md, in game order. Those not in LEVELS are locked.
 LEVEL_ORDER = (

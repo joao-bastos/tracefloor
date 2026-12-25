@@ -51,6 +51,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/games/{game_id}/ticks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Advance Ticks */
+        post: operations["advance_ticks_api_games__game_id__ticks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/games/{game_id}/shifts": {
         parameters: {
             query?: never;
@@ -194,6 +211,11 @@ export interface components {
             game_id: string;
             /** Level Id */
             level_id: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "level" | "sandbox";
             /** Seed */
             seed: number;
             /**
@@ -202,13 +224,21 @@ export interface components {
              */
             status: "running" | "finished";
             /** Shift Count */
-            shift_count: number;
+            shift_count: number | null;
             /** Shifts Run */
             shifts_run: number;
             /** Day */
             day: number;
             /** Shift */
             shift: ("T1" | "T2" | "T3") | null;
+            /** Shift Minute */
+            shift_minute: number;
+            /** Clock Time */
+            clock_time: string;
+            /** Shift In Progress */
+            shift_in_progress: boolean;
+            /** Auto Replenish */
+            auto_replenish: boolean;
             /** Last Shift Id */
             last_shift_id: string | null;
             /** Lines */
@@ -261,6 +291,11 @@ export interface components {
         LineOut: {
             /** Line Id */
             line_id: string;
+            /**
+             * Paused
+             * @default false
+             */
+            paused: boolean;
             /** Oee */
             oee: number | null;
             /** Availability */
@@ -273,7 +308,7 @@ export interface components {
             scrap_rate: number | null;
             /**
              * Produced
-             * @description Good packs made in the last shift
+             * @description Good packs made in the current or last shift
              */
             produced: number;
             /** Stations */
@@ -369,6 +404,11 @@ export interface components {
              * @description null before the first shift
              */
             status: ("ok" | "alert" | "stopped" | "idle") | null;
+            /**
+             * Live Status
+             * @description Live status during the most recent 15-minute tick; null before tick 1
+             */
+            live_status: ("running" | "stopped" | "setup" | "paused" | "starved" | "maintenance" | "idle") | null;
             /** Downtime Min */
             downtime_min: number;
             /**
@@ -376,6 +416,14 @@ export interface components {
              * @description Main symptom when the status is alert or stopped
              */
             symptom: string | null;
+        };
+        /** TickAdvance */
+        TickAdvance: {
+            /**
+             * Steps
+             * @default 1
+             */
+            steps: number;
         };
         /** ToolCallOut */
         ToolCallOut: {
@@ -549,6 +597,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    advance_ticks_api_games__game_id__ticks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TickAdvance"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
             /** @description Service Unavailable */

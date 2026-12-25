@@ -17,9 +17,10 @@ from api.models import (
     LotOut,
     OrderCreate,
     OrderOut,
+    TickAdvance,
     TriageOut,
 )
-from sim.engine import run_shift
+from sim.engine import run_shift, run_ticks
 from sim.levels import LEVEL_ORDER, LEVELS
 from sim.pcp import cancel_order, create_order, list_lots, list_orders
 from sim.store import GameStore
@@ -65,6 +66,14 @@ def create_app(
     @app.get("/api/games/{game_id}", response_model=GameOut, responses=_errors(404, 503))
     def get_game(game_id: str) -> Any:
         return store.state(game_id)
+
+    @app.post(
+        "/api/games/{game_id}/ticks",
+        response_model=GameOut,
+        responses=_errors(404, 409, 422, 503),
+    )
+    def advance_ticks(game_id: str, body: TickAdvance | None = None) -> Any:
+        return run_ticks(store, game_id, body.steps if body is not None else 1)
 
     @app.post(
         "/api/games/{game_id}/shifts", response_model=GameOut, responses=_errors(404, 409, 503)

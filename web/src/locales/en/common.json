@@ -11,9 +11,18 @@
     "shifts_one": "{{count}} shift",
     "shifts_other": "{{count}} shifts",
     "difficulty": "Difficulty {{value}} of 5",
-    "loading": "Loading levels…"
+    "loading": "Loading levels…",
+    "sandbox": {
+      "title": "24h Sandbox Mode",
+      "description": "Continuous operation with no shift limit, random stops and scrap by seed, and automatic shift rollover (T1, T2, T3).",
+      "seed": "Seed (optional)",
+      "seedPlaceholder": "42",
+      "start": "Start sandbox",
+      "starting": "Starting…"
+    }
   },
   "level": {
+    "sandbox": "24h Sandbox",
     "film_lot_defect": "Defective film lot",
     "changeover_micro_stops": "Micro-stops after changeover",
     "dough_moisture": "Dough out of moisture spec",
@@ -22,9 +31,20 @@
   },
   "plant": {
     "clock": "Day {{day}} · Shift {{shift}}",
+    "clockTime": "{{time}} · {{elapsed}} / 480 min",
     "progress": "{{done}} of {{total}} shifts run",
+    "sandboxProgress": "Continuous 24h · {{done}} shifts completed",
     "runShift": "Run shift",
+    "finishShift": "Finish shift",
     "running": "Running shift…",
+    "play": "Play",
+    "pause": "Pause",
+    "speed": "Playback speed",
+    "speed1x": "1x",
+    "speed5x": "5x",
+    "step15m": "+15m",
+    "step1h": "+1h",
+    "autoPaused": "Auto-play paused after 24 simulated hours (96 ticks). Press Play to continue.",
     "shiftDone": "Shift {{shift}} of day {{day}} finished.",
     "complete": "Level complete",
     "completeHint": "There are no shifts left to run.",
@@ -44,6 +64,15 @@
       "stopped": "STOPPED",
       "idle": "No order",
       "notStarted": "Not started"
+    },
+    "live": {
+      "running": "Running",
+      "stopped": "Stopped now",
+      "setup": "Setup",
+      "paused": "Paused",
+      "starved": "No material",
+      "maintenance": "Maintenance",
+      "idle": "Idle"
     },
     "downtime": "{{minutes}} min down"
   },
@@ -68,7 +97,11 @@
     "high_scrap": "High scrap",
     "feed_gap": "Feed gap",
     "film_splice": "Film splice",
-    "case_misfeed": "Case misfeed"
+    "case_misfeed": "Case misfeed",
+    "material_shortage": "Material shortage",
+    "changeover_setup": "Changeover setup",
+    "operator_pause": "Operator pause",
+    "planned_maintenance": "Planned maintenance"
   },
   "error": {
     "tryAgain": "Try again",
@@ -84,6 +117,7 @@
       "level_not_found": "This level does not exist.",
       "level_not_available": "This level is still locked.",
       "invalid_request": "The server did not accept this request.",
+      "invalid_steps": "Steps must be a whole number between 1 and 32.",
       "sku_not_found": "This SKU does not exist.",
       "line_not_found": "This line does not exist.",
       "invalid_quantity": "Enter a whole number of packs above 0.",

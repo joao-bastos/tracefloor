@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Info, LoaderCircle, Play } from 'lucide-react'
+import { FastForward, Info, LoaderCircle, Pause, Play, SkipForward } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 import { api, ApiError, type Game } from '../api/client'
@@ -8,6 +9,9 @@ import { Incidents } from '../components/Incidents'
 import { LineCard } from '../components/LineCard'
 import { NO_VALUE } from '../lib/format'
 import { NotFound } from './NotFound'
+
+const MAX_AUTO_TICKS = 96
+const SPEEDS = ['1x', '5x'] as const
 
 export function Factory() {
   const { gameId = '' } = useParams()
@@ -18,7 +22,7 @@ export function Factory() {
     return <NotFound title={t('error.gameNotFoundTitle')} text={t('error.code.game_not_found')} />
   }
   return (
-    <main className="mx-auto grid max-w-7xl gap-6 px-4 pt-6 pb-28 md:px-6 md:pb-6">
+    <main className="mx-auto grid max-w-7xl gap-6 px-4 pt-6 pb-36 md:px-6 md:pb-6">
       {game.isPending && <p role="status">{t('plant.loading')}</p>}
       {game.error && <ErrorBanner error={game.error} onRetry={() => void game.refetch()} />}
       {game.data && <Plant game={game.data} />}
@@ -30,35 +34,95 @@ function Plant({ game }: { game: Game }) {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const gameKey = ['game', game.game_id]
-  const shiftRan = (next: Game) => {
+  const [playing, setPlaying] = useState(false)
+  const [speed, setSpeed] = useState<'1x' | '5x'>('1x')
+  const [autoPaused, setAutoPaused] = useState(false)
+  const autoTicksRef = useRef(0)
+
+  const syncGame = (next: Game) => {
     queryClient.setQueryData(gameKey, next)
-    // A shift moves the queue and uses lots: the PCP must load them again.
     for (const key of ['orders', 'lots']) {
       void queryClient.invalidateQueries({ queryKey: [key, game.game_id] })
     }
   }
+
   const shift = useMutation({
     mutationFn: () => api.runShift(game.game_id),
-    onSuccess: shiftRan,
+    onSuccess: syncGame,
+  })
+
+  const tick = useMutation({
+    mutationFn: (steps: number) => api.advanceTicks(game.game_id, steps),
+    onSuccess: (next) => {
+      syncGame(next)
+      if (next.status === 'finished') {
+        setPlaying(false)
+      } else if (playing && autoTicksRef.current >= MAX_AUTO_TICKS) {
+        setPlaying(false)
+        setAutoPaused(true)
+      }
+    },
+    onError: () => setPlaying(false),
   })
 
   // The shift may have run even though its answer was lost, so look before running another one.
   const retry = useMutation({
     mutationFn: async () => {
       const current = await api.game(game.game_id)
-      const alreadyRan = current.shifts_run > game.shifts_run || current.status === 'finished'
-      return alreadyRan ? current : api.runShift(game.game_id)
+      const alreadyAdvanced =
+        current.shifts_run > game.shifts_run ||
+        current.shift_minute !== game.shift_minute ||
+        current.status === 'finished'
+      return alreadyAdvanced ? current : api.runShift(game.game_id)
     },
     onSuccess: (next) => {
-      shiftRan(next)
+      syncGame(next)
       shift.reset()
+      tick.reset()
     },
   })
 
-  const running = shift.isPending || retry.isPending
+  // Pause auto-play whenever the tab becomes hidden (H7 / criterion 12).
+  useEffect(() => {
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') setPlaying(false)
+    }
+    document.addEventListener('visibilitychange', onVisibility)
+    return () => document.removeEventListener('visibilitychange', onVisibility)
+  }, [])
+
+  // Sequential Play loop: waits for each tick response, then sleeps 1000ms (1x) or 200ms (5x).
+  useEffect(() => {
+    if (!playing || game.status === 'finished') return
+    if (tick.isPending || shift.isPending || retry.isPending) return
+    if (autoTicksRef.current >= MAX_AUTO_TICKS) return
+    const delay = speed === '5x' ? 200 : 1000
+    const timer = window.setTimeout(() => {
+      autoTicksRef.current += 1
+      tick.mutate(1)
+    }, delay)
+    return () => window.clearTimeout(timer)
+  }, [playing, speed, game.status, game.shifts_run, game.shift_minute, tick, shift.isPending, retry.isPending])
+
+  const runningShift = shift.isPending || retry.isPending
+  const busy = runningShift || tick.isPending
   const finished = game.status === 'finished'
-  const blocked = running || finished
-  const error = running ? null : (retry.error ?? shift.error)
+  const blocked = busy || finished
+  const error = busy ? null : (retry.error ?? shift.error ?? tick.error)
+
+  const togglePlay = () => {
+    if (finished) return
+    if (playing) {
+      setPlaying(false)
+    } else {
+      autoTicksRef.current = 0
+      setAutoPaused(false)
+      retry.reset()
+      shift.reset()
+      tick.reset()
+      setPlaying(true)
+    }
+  }
 
   return (
     <>
@@ -71,39 +135,116 @@ function Plant({ game }: { game: Game }) {
             <span className="font-medium text-text-primary">
               {t('plant.clock', { day: game.day, shift: game.shift ?? NO_VALUE })}
             </span>
+            <span className="ml-2">
+              {t('plant.clockTime', { time: game.clock_time, elapsed: game.shift_minute })}
+            </span>
             <span className="block">
-              {t('plant.progress', { done: game.shifts_run, total: game.shift_count })}
+              {game.mode === 'sandbox'
+                ? t('plant.sandboxProgress', { done: game.shifts_run })
+                : t('plant.progress', { done: game.shifts_run, total: game.shift_count ?? 0 })}
             </span>
           </p>
         </div>
-        <div className="fixed inset-x-0 bottom-0 z-10 border-t-2 border-outline bg-surface p-3 md:static md:border-0 md:bg-transparent md:p-0">
+        <div className="fixed inset-x-0 bottom-0 z-10 flex flex-wrap items-center gap-2 border-t-2 border-outline bg-surface p-3 md:static md:border-0 md:bg-transparent md:p-0">
           <button
             type="button"
-            className="btn btn-primary w-full md:w-auto"
+            className="btn btn-secondary"
+            aria-pressed={playing}
+            aria-disabled={finished}
+            onClick={togglePlay}
+          >
+            {playing ? <Pause aria-hidden className="size-4" /> : <Play aria-hidden className="size-4" />}
+            {playing ? t('plant.pause') : t('plant.play')}
+          </button>
+          <div
+            role="group"
+            aria-label={t('plant.speed')}
+            className="inline-flex overflow-hidden rounded-box border-2 border-outline bg-surface"
+          >
+            {SPEEDS.map((option) => (
+              <button
+                key={option}
+                type="button"
+                aria-pressed={speed === option}
+                onClick={() => setSpeed(option)}
+                className={`min-h-11 px-3 font-mono text-sm font-medium ${
+                  speed === option
+                    ? 'bg-action-primary text-text-primary'
+                    : 'bg-surface text-text-secondary'
+                }`}
+              >
+                {t(`plant.speed${option}`)}
+              </button>
+            ))}
+          </div>
+          <button
+            type="button"
+            className="btn btn-secondary"
             aria-disabled={blocked}
             onClick={() => {
               if (blocked) return
+              setPlaying(false)
+              setAutoPaused(false)
+              retry.reset()
+              tick.mutate(1)
+            }}
+          >
+            {t('plant.step15m')}
+          </button>
+          <button
+            type="button"
+            className="btn btn-secondary"
+            aria-disabled={blocked}
+            onClick={() => {
+              if (blocked) return
+              setPlaying(false)
+              setAutoPaused(false)
+              retry.reset()
+              tick.mutate(4)
+            }}
+          >
+            <FastForward aria-hidden className="size-4" />
+            {t('plant.step1h')}
+          </button>
+          <button
+            type="button"
+            className="btn btn-primary flex-1 md:flex-none"
+            aria-disabled={blocked}
+            onClick={() => {
+              if (blocked) return
+              setPlaying(false)
+              setAutoPaused(false)
               retry.reset()
               shift.mutate()
             }}
           >
-            {running ? (
+            {runningShift ? (
               <LoaderCircle aria-hidden className="size-5 motion-safe:animate-spin" />
             ) : (
-              <Play aria-hidden className="size-5" />
+              <SkipForward aria-hidden className="size-5" />
             )}
-            {running ? t('plant.running') : t('plant.runShift')}
+            {runningShift
+              ? t('plant.running')
+              : game.shift_in_progress
+                ? t('plant.finishShift')
+                : t('plant.runShift')}
           </button>
         </div>
       </div>
 
       <p role="status" className="sr-only">
-        {!running &&
+        {!busy &&
           game.shift !== null &&
           t('plant.shiftDone', { day: game.day, shift: game.shift })}
       </p>
 
       {error && <ErrorBanner error={error} onRetry={() => retry.mutate()} />}
+      {autoPaused && (
+        <div role="status" className="card flex items-center gap-3 bg-surface-sunken">
+          <Info aria-hidden className="size-5 shrink-0" />
+          <p className="text-sm">{t('plant.autoPaused')}</p>
+        </div>
+      )}
       {finished && (
         <div className="card flex flex-wrap items-center gap-x-4 gap-y-3 bg-surface-sunken">
           <Info aria-hidden className="size-6 shrink-0" />
@@ -118,7 +259,12 @@ function Plant({ game }: { game: Game }) {
       )}
       <Incidents game={game} />
       {game.lines.map((line) => (
-        <LineCard key={line.line_id} line={line} started={game.shift !== null} />
+        <LineCard
+          key={line.line_id}
+          line={line}
+          started={game.shift !== null}
+          shiftInProgress={game.shift_in_progress}
+        />
       ))}
     </>
   )

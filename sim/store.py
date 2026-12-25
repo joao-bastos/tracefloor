@@ -9,7 +9,8 @@ from typing import Any
 import psycopg
 from psycopg.rows import DictRow, dict_row
 
-from sim.levels import LEVEL_ORDER, LEVELS, Level
+from sim.levels import LEVEL_ORDER, PLAYABLE_LEVELS, Level
+from sim.rules import clock_time
 
 type Connection = psycopg.Connection[DictRow]
 type Row = dict[str, Any]
@@ -18,6 +19,7 @@ GAME_ID = re.compile(r"[a-f0-9]{12}")
 LINES = ("L1", "L2")
 STATIONS = (("FORM", "forming"), ("FLOW", "flowpack"), ("INSP", "inspection"))
 SKUS = ("SKU-CHOC", "SKU-MOR", "SKU-BAUN")
+OPEN_INCIDENTS_LIMIT = 50
 
 
 class LevelNotFound(Exception):
@@ -46,7 +48,7 @@ class GameStore:
 
     def create(self, level_id: str, seed: int | None = None) -> str:
         """Record a new game in one transaction: it exists complete or not at all."""
-        level = LEVELS.get(level_id)
+        level = PLAYABLE_LEVELS.get(level_id)
         if level is None:
             raise (LevelNotAvailable if level_id in LEVEL_ORDER else LevelNotFound)(level_id)
         game_id = secrets.token_hex(6)
@@ -108,10 +110,12 @@ def read_state(conn: Connection, game_id: str) -> Row:
         "SELECT * FROM mes.shifts WHERE game_id = %s ORDER BY number DESC LIMIT 1", (game_id,)
     ).fetchone()
     shift_id = last["shift_id"] if last else None
+    shift_minute = last["elapsed_minutes"] if last else 0
+    shift_in_progress = bool(last and last["status"] == "in_progress")
 
     lines = conn.execute(
-        """SELECT l.line_id, m.oee, m.availability, m.performance, m.quality, m.scrap_rate,
-                  COALESCE(m.good_count, 0) AS produced
+        """SELECT l.line_id, l.paused, m.oee, m.availability, m.performance, m.quality,
+                  m.scrap_rate, COALESCE(m.good_count, 0) AS produced
            FROM mes.lines l
            LEFT JOIN mes.shift_metrics m
                   ON m.game_id = l.game_id AND m.line_id = l.line_id AND m.shift_id = %s
@@ -119,7 +123,7 @@ def read_state(conn: Connection, game_id: str) -> Row:
         (shift_id, game_id),
     ).fetchall()
     stations = conn.execute(
-        """SELECT s.line_id, s.station_id, s.kind, m.status, m.symptom,
+        """SELECT s.line_id, s.station_id, s.kind, m.status, m.live_status, m.symptom,
                   COALESCE(m.downtime_min, 0) AS downtime_min
            FROM mes.stations s
            LEFT JOIN mes.station_metrics m
@@ -131,12 +135,18 @@ def read_state(conn: Connection, game_id: str) -> Row:
         line["stations"] = [s for s in stations if s["line_id"] == line["line_id"]]
 
     incidents = conn.execute(
-        """SELECT i.incident_id, i.shift_id, i.symptom,
-                  array_agg(s.station_id ORDER BY s.station_id) AS station_ids
-           FROM mes.incidents i JOIN mes.incident_stations s USING (game_id, incident_id)
-           WHERE i.game_id = %s AND i.status = 'open'
-           GROUP BY i.incident_id, i.shift_id, i.symptom ORDER BY i.incident_id""",
-        (game_id,),
+        """SELECT sub.incident_id, sub.shift_id, sub.symptom, sub.station_ids
+           FROM (
+               SELECT i.incident_id, i.shift_id, i.symptom,
+                      array_agg(s.station_id ORDER BY s.station_id) AS station_ids
+               FROM mes.incidents i JOIN mes.incident_stations s USING (game_id, incident_id)
+               WHERE i.game_id = %s AND i.status = 'open'
+               GROUP BY i.incident_id, i.shift_id, i.symptom
+               ORDER BY i.incident_id DESC
+               LIMIT %s
+           ) sub
+           ORDER BY sub.incident_id""",
+        (game_id, OPEN_INCIDENTS_LIMIT),
     ).fetchall()
 
     skus = conn.execute(
@@ -146,12 +156,17 @@ def read_state(conn: Connection, game_id: str) -> Row:
     return {
         "game_id": game["game_id"],
         "level_id": game["level_id"],
+        "mode": game["mode"],
         "seed": game["seed"],
         "status": game["status"],
         "shift_count": game["shift_count"],
         "shifts_run": game["shifts_run"],
         "day": last["day"] if last else 1,
         "shift": last["shift"] if last else None,
+        "shift_minute": shift_minute,
+        "clock_time": clock_time(last["shift"] if last else None, shift_minute),
+        "shift_in_progress": shift_in_progress,
+        "auto_replenish": game["auto_replenish"],
         "last_shift_id": shift_id,
         "lines": lines,
         "skus": [sku["sku_id"] for sku in skus],
@@ -174,7 +189,16 @@ def _insert_level(conn: Connection, game_id: str, level: Level, seed: int) -> No
     insert(
         conn,
         "app.games",
-        [game | {"level_id": level.level_id, "seed": seed, "shift_count": level.shifts}],
+        [
+            game
+            | {
+                "level_id": level.level_id,
+                "mode": level.mode,
+                "seed": seed,
+                "shift_count": level.shifts,
+                "auto_replenish": level.auto_replenish,
+            }
+        ],
     )
     insert(conn, "mes.lines", [game | {"line_id": line_id} for line_id in LINES])
     insert(
@@ -206,7 +230,7 @@ def _insert_level(conn: Connection, game_id: str, level: Level, seed: int) -> No
                 "sku_id": order.sku_id,
                 "quantity": order.quantity,
                 "position": positions[order.line_id],
-                "origin": "level",
+                "origin": level.order_origin,
             }
         )
     insert(conn, "mes.production_orders", orders)

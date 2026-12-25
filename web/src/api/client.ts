@@ -41,9 +41,15 @@ const game = (gameId: string) => ({ params: { path: { game_id: gameId } } })
 
 export const api = {
   levels: () => unwrap(client.GET('/api/levels')),
-  createGame: (levelId: string) =>
-    unwrap(client.POST('/api/games', { body: { level_id: levelId } })),
+  createGame: (levelId: string, seed?: number) =>
+    unwrap(
+      client.POST('/api/games', {
+        body: seed === undefined ? { level_id: levelId } : { level_id: levelId, seed },
+      }),
+    ),
   game: (gameId: string) => unwrap(client.GET('/api/games/{game_id}', game(gameId))),
+  advanceTicks: (gameId: string, steps = 1) =>
+    unwrap(client.POST('/api/games/{game_id}/ticks', { ...game(gameId), body: { steps } })),
   runShift: (gameId: string) =>
     unwrap(client.POST('/api/games/{game_id}/shifts', game(gameId))),
   orders: (gameId: string) => unwrap(client.GET('/api/games/{game_id}/orders', game(gameId))),

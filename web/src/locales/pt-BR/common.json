@@ -11,9 +11,18 @@
     "shifts_one": "{{count}} turno",
     "shifts_other": "{{count}} turnos",
     "difficulty": "Dificuldade {{value}} de 5",
-    "loading": "Carregando as fases…"
+    "loading": "Carregando as fases…",
+    "sandbox": {
+      "title": "Modo Sandbox 24h",
+      "description": "Operação contínua sem limite de turnos, com paradas e refugo aleatórios por semente e virada automática de turno (T1, T2, T3).",
+      "seed": "Semente (opcional)",
+      "seedPlaceholder": "42",
+      "start": "Iniciar sandbox",
+      "starting": "Iniciando…"
+    }
   },
   "level": {
+    "sandbox": "Sandbox 24h",
     "film_lot_defect": "Lote de filme defeituoso",
     "changeover_micro_stops": "Microparadas após troca de sabor",
     "dough_moisture": "Massa fora da umidade",
@@ -22,9 +31,20 @@
   },
   "plant": {
     "clock": "Dia {{day}} · Turno {{shift}}",
+    "clockTime": "{{time}} · {{elapsed}} / 480 min",
     "progress": "{{done}} de {{total}} turnos rodados",
+    "sandboxProgress": "Contínuo 24h · {{done}} turnos concluídos",
     "runShift": "Rodar turno",
+    "finishShift": "Finalizar turno",
     "running": "Rodando turno…",
+    "play": "Play",
+    "pause": "Pausar",
+    "speed": "Velocidade",
+    "speed1x": "1x",
+    "speed5x": "5x",
+    "step15m": "+15m",
+    "step1h": "+1h",
+    "autoPaused": "Play pausado automaticamente após 24h simuladas (96 ticks). Clique em Play para continuar.",
     "shiftDone": "Turno {{shift}} do dia {{day}} concluído.",
     "complete": "Fase concluída",
     "completeHint": "Não há mais turnos para rodar.",
@@ -44,6 +64,15 @@
       "stopped": "PARADA",
       "idle": "Sem ordem",
       "notStarted": "Não iniciada"
+    },
+    "live": {
+      "running": "Rodando",
+      "stopped": "Parada agora",
+      "setup": "Setup",
+      "paused": "Pausada",
+      "starved": "Sem material",
+      "maintenance": "Manutenção",
+      "idle": "Ociosa"
     },
     "downtime": "{{minutes}} min parada"
   },
@@ -68,7 +97,11 @@
     "high_scrap": "Refugo alto",
     "feed_gap": "Falha de alimentação",
     "film_splice": "Emenda de filme",
-    "case_misfeed": "Falha no encaixotamento"
+    "case_misfeed": "Falha no encaixotamento",
+    "material_shortage": "Falta de material",
+    "changeover_setup": "Setup de troca",
+    "operator_pause": "Pausa do operador",
+    "planned_maintenance": "Manutenção planejada"
   },
   "error": {
     "tryAgain": "Tentar de novo",
@@ -84,6 +117,7 @@
       "level_not_found": "Esta fase não existe.",
       "level_not_available": "Esta fase ainda está bloqueada.",
       "invalid_request": "O servidor não aceitou este pedido.",
+      "invalid_steps": "Os passos precisam ser um número inteiro entre 1 e 32.",
       "sku_not_found": "Este SKU não existe.",
       "line_not_found": "Esta linha não existe.",
       "invalid_quantity": "Digite um número inteiro de pacotes acima de 0.",
