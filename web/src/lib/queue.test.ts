@@ -11,6 +11,7 @@ const order = (order_id: string, line_id: string, position: number): Order => ({
   produced: 0,
   status: 'planned',
   cancellable: true,
+  reorderable: true,
 })
 
 test('keeps only the line asked for, lowest position first', () => {

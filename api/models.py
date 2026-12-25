@@ -123,15 +123,67 @@ class OrderOut(BaseModel):
     status: Literal["planned", "running", "completed", "cancelled"]
     position: int = Field(description="Place in the line's queue; the line makes the lowest first")
     cancellable: bool = Field(description="Only an order the player planned, while still planned")
+    reorderable: bool = Field(description="Only an order the player planned, while still planned")
+
+
+class OrderReorder(BaseModel):
+    order_ids: list[str]
+
+
+class LotCreate(BaseModel):
+    material: str
+    quantity: StrictInt | StrictFloat | None = None
 
 
 class LotOut(BaseModel):
     lot_id: str
     material: Literal["DOUGH", "FILL", "FILM", "BOX"]
-    status: Literal["released", "in_use", "consumed"]
+    status: Literal["released", "in_use", "consumed", "segregated"]
     quantity: float
     remaining: float
     unit: Literal["kg", "roll", "unit"]
+    segregable: bool
+    allocated_lines: list[str]
+
+
+class LineLotAllocationIn(BaseModel):
+    lot_id: str | None
+
+
+class LineLotAllocationOut(BaseModel):
+    line_id: str
+    material: Literal["DOUGH", "FILL", "FILM", "BOX"]
+    lot_id: str | None
+
+
+class SettingsUpdate(BaseModel):
+    auto_replenish: bool
+
+
+class LinePauseUpdate(BaseModel):
+    paused: bool
+
+
+class MaintenanceIn(BaseModel):
+    duration_minutes: StrictInt
+
+
+class DowntimeClassifyIn(BaseModel):
+    operator_reason: str
+    operator_note: str | None = None
+
+
+class DowntimeEventOut(BaseModel):
+    event_id: str
+    shift_id: str
+    station_id: str
+    downtime_class: Literal["unplanned", "planned"]
+    symptom: str
+    start_minute: int
+    minutes: int
+    operator_reason: str | None
+    operator_note: str | None
+    classified_at_shift: str | None
 
 
 class ToolCallOut(BaseModel):

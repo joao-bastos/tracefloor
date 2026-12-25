@@ -50,7 +50,9 @@
     "completeHint": "There are no shifts left to run.",
     "allLevels": "All levels",
     "loading": "Loading the factory…",
-    "line": "Line {{number}}"
+    "line": "Line {{number}}",
+    "pauseLine": "Pause line",
+    "resumeLine": "Resume line"
   },
   "station": {
     "kind": {
@@ -126,6 +128,19 @@
       "invalid_quantity": "Enter a whole number of packs above 0.",
       "order_not_found": "This order does not exist.",
       "order_not_cancellable": "Only a planned order made in the PCP can be cancelled.",
+      "order_not_reorderable": "Only planned orders created by the player can be reordered.",
+      "invalid_reorder": "Invalid order sequence for this line.",
+      "invalid_material": "Choose Dough, Filling, Film or Box.",
+      "lot_not_found": "This material lot does not exist.",
+      "lot_not_segregable": "Only released or in-use lots can be segregated.",
+      "lot_not_available": "This lot is not available for allocation.",
+      "material_mismatch": "This lot does not match the selected material.",
+      "station_not_found": "This station does not exist.",
+      "invalid_duration": "Choose 15, 30, 45 or 60 minutes.",
+      "maintenance_already_active": "Another station on this line already has maintenance scheduled.",
+      "downtime_not_found": "This downtime event does not exist.",
+      "invalid_reason": "Choose a valid downtime reason.",
+      "invalid_note": "Note must be 200 characters or fewer.",
       "unknown": "Something went wrong."
     }
   },
@@ -157,7 +172,10 @@
       "amount": "{{produced}} / {{quantity}}",
       "cancel": "Cancel",
       "cancelOrder": "Cancel {{order}}",
-      "cancelled": "{{order}} cancelled."
+      "cancelled": "{{order}} cancelled.",
+      "moveUp": "Move {{order}} up",
+      "moveDown": "Move {{order}} down",
+      "reordered": "Queue updated for {{line}}."
     },
     "orderStatus": {
       "planned": "Planned",
@@ -172,12 +190,32 @@
       "material": "Material",
       "status": "Status",
       "remaining": "Remaining",
-      "amount": "{{remaining}} of {{quantity}} {{unit}}"
+      "actions": "Actions",
+      "amount": "{{remaining}} of {{quantity}} {{unit}}",
+      "receive": "Receive lot",
+      "receiveQuantity": "Quantity (optional)",
+      "defaultQuantity": "Default",
+      "receiveSubmit": "Confirm receipt",
+      "received": "{{lot}} received.",
+      "autoReplenishEnabled": "Auto-replenish: On",
+      "autoReplenishDisabled": "Auto-replenish: Off",
+      "autoReplenishOn": "Auto-replenish turned on.",
+      "autoReplenishOff": "Auto-replenish turned off.",
+      "allocationsTitle": "Line lot allocations (overrides FIFO)",
+      "allocateLabel": "Allocated {{material}} lot for {{line}}",
+      "fifoAuto": "FIFO (auto)",
+      "allocatedMsg": "{{lot}} allocated to {{line}}.",
+      "fifoMsg": "{{material}} on {{line}} set back to FIFO.",
+      "segregate": "Segregate",
+      "segregateLot": "Segregate {{lot}}",
+      "confirmSegregate": "Confirm segregate",
+      "segregatedMsg": "{{lot}} segregated."
     },
     "lotStatus": {
       "released": "Released",
       "in_use": "In use",
-      "consumed": "Consumed"
+      "consumed": "Consumed",
+      "segregated": "Segregated"
     },
     "material": {
       "DOUGH": "Dough",

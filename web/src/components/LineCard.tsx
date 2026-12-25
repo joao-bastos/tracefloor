@@ -1,3 +1,4 @@
+import { Pause, Play } from 'lucide-react'
 import { useId } from 'react'
 import { useTranslation } from 'react-i18next'
 import type { Line } from '../api/client'
@@ -8,10 +9,16 @@ export function LineCard({
   line,
   started,
   shiftInProgress = false,
+  finished = false,
+  pausing = false,
+  onTogglePause,
 }: {
   line: Line
   started: boolean
   shiftInProgress?: boolean
+  finished?: boolean
+  pausing?: boolean
+  onTogglePause?: (paused: boolean) => void
 }) {
   const { t, i18n } = useTranslation()
   const headingId = useId()
@@ -19,11 +26,32 @@ export function LineCard({
   const factors = ['availability', 'performance', 'quality'] as const
   return (
     <section aria-labelledby={headingId} data-testid={line.line_id} className="card grid gap-4">
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-3">
         <h2 id={headingId} className="text-2xl">
           {t('plant.line', { number: line.line_id.slice(1) })}
         </h2>
         <span className="id-tag">{line.line_id}</span>
+        {line.paused && (
+          <span className="rounded-box border border-dashed border-outline-soft bg-surface-sunken px-2 py-0.5 font-mono text-xs font-medium text-text-secondary">
+            {t('station.live.paused')}
+          </span>
+        )}
+        {onTogglePause && !finished && (
+          <button
+            type="button"
+            className="btn btn-secondary ml-auto min-h-11 px-3 text-sm"
+            aria-pressed={line.paused}
+            aria-disabled={pausing}
+            onClick={() => !pausing && onTogglePause(!line.paused)}
+          >
+            {line.paused ? (
+              <Play aria-hidden className="size-4" />
+            ) : (
+              <Pause aria-hidden className="size-4" />
+            )}
+            {line.paused ? t('plant.resumeLine') : t('plant.pauseLine')}
+          </button>
+        )}
       </div>
       <div className="grid gap-4 xl:grid-cols-[2fr_1fr]">
         <ol className="grid gap-3 md:grid-cols-3">

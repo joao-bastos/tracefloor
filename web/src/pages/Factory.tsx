@@ -65,6 +65,12 @@ function Plant({ game }: { game: Game }) {
     onError: () => setPlaying(false),
   })
 
+  const pauseLine = useMutation({
+    mutationFn: ({ lineId, paused }: { lineId: string; paused: boolean }) =>
+      api.setLinePaused(game.game_id, lineId, paused),
+    onSuccess: syncGame,
+  })
+
   // The shift may have run even though its answer was lost, so look before running another one.
   const retry = useMutation({
     mutationFn: async () => {
@@ -264,6 +270,9 @@ function Plant({ game }: { game: Game }) {
           line={line}
           started={game.shift !== null}
           shiftInProgress={game.shift_in_progress}
+          finished={finished}
+          pausing={pauseLine.isPending && pauseLine.variables?.lineId === line.line_id}
+          onTogglePause={(paused) => pauseLine.mutate({ lineId: line.line_id, paused })}
         />
       ))}
     </>

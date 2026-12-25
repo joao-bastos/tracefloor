@@ -50,7 +50,9 @@
     "completeHint": "Não há mais turnos para rodar.",
     "allLevels": "Todas as fases",
     "loading": "Carregando a fábrica…",
-    "line": "Linha {{number}}"
+    "line": "Linha {{number}}",
+    "pauseLine": "Pausar linha",
+    "resumeLine": "Retomar linha"
   },
   "station": {
     "kind": {
@@ -126,6 +128,19 @@
       "invalid_quantity": "Digite um número inteiro de pacotes acima de 0.",
       "order_not_found": "Esta ordem não existe.",
       "order_not_cancellable": "Só uma ordem planejada criada no PCP pode ser cancelada.",
+      "order_not_reorderable": "Só ordens planejadas criadas pelo jogador podem ser reordenadas.",
+      "invalid_reorder": "Sequência de ordens inválida para esta linha.",
+      "invalid_material": "Escolha Massa, Recheio, Filme ou Caixa.",
+      "lot_not_found": "Este lote de material não existe.",
+      "lot_not_segregable": "Só lotes liberados ou em uso podem ser segregados.",
+      "lot_not_available": "Este lote não está disponível para alocação.",
+      "material_mismatch": "Este lote não corresponde ao material selecionado.",
+      "station_not_found": "Esta estação não existe.",
+      "invalid_duration": "Escolha 15, 30, 45 ou 60 minutos.",
+      "maintenance_already_active": "Outra estação desta linha já tem manutenção agendada.",
+      "downtime_not_found": "Este evento de parada não existe.",
+      "invalid_reason": "Escolha um motivo de parada válido.",
+      "invalid_note": "A observação deve ter no máximo 200 caracteres.",
       "unknown": "Algo deu errado."
     }
   },
@@ -157,7 +172,10 @@
       "amount": "{{produced}} / {{quantity}}",
       "cancel": "Cancelar",
       "cancelOrder": "Cancelar {{order}}",
-      "cancelled": "{{order}} cancelada."
+      "cancelled": "{{order}} cancelada.",
+      "moveUp": "Subir {{order}}",
+      "moveDown": "Descer {{order}}",
+      "reordered": "Fila atualizada para {{line}}."
     },
     "orderStatus": {
       "planned": "Planejada",
@@ -172,12 +190,32 @@
       "material": "Material",
       "status": "Situação",
       "remaining": "Saldo",
-      "amount": "{{remaining}} de {{quantity}} {{unit}}"
+      "actions": "Ações",
+      "amount": "{{remaining}} de {{quantity}} {{unit}}",
+      "receive": "Receber lote",
+      "receiveQuantity": "Quantidade (opcional)",
+      "defaultQuantity": "Padrão",
+      "receiveSubmit": "Confirmar recebimento",
+      "received": "{{lot}} recebido.",
+      "autoReplenishEnabled": "Reposição automática: Ligada",
+      "autoReplenishDisabled": "Reposição automática: Desligada",
+      "autoReplenishOn": "Reposição automática ligada.",
+      "autoReplenishOff": "Reposição automática desligada.",
+      "allocationsTitle": "Alocação de lotes por linha (substitui FIFO)",
+      "allocateLabel": "Lote de {{material}} alocado para {{line}}",
+      "fifoAuto": "FIFO (automático)",
+      "allocatedMsg": "{{lot}} alocado para {{line}}.",
+      "fifoMsg": "{{material}} na {{line}} voltou para FIFO.",
+      "segregate": "Segregar",
+      "segregateLot": "Segregar {{lot}}",
+      "confirmSegregate": "Confirmar segregação",
+      "segregatedMsg": "{{lot}} segregado."
     },
     "lotStatus": {
       "released": "Liberado",
       "in_use": "Em uso",
-      "consumed": "Consumido"
+      "consumed": "Consumido",
+      "segregated": "Segregado"
     },
     "material": {
       "DOUGH": "Massa",

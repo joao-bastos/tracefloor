@@ -10,6 +10,7 @@ MAX_QUANTITY = 2**31 - 1
 
 # The queue a player sees. Cancelled orders leave it; finished ones stay, to show what was made.
 QUEUE_STATUSES = ("planned", "running", "completed")
+HISTORY_CAP = 50
 
 
 class SkuNotFound(Exception):
@@ -95,29 +96,83 @@ def cancel_order(store: GameStore, game_id: str, order_id: str) -> Row:
 
 
 def list_orders(store: GameStore, game_id: str) -> list[Row]:
-    """The queue of each line, L1 first, in the order the line will make them."""
+    """Queue of each line: all active orders + at most the 50 most recent completed per line."""
     with store.read(game_id) as conn:
-        return conn.execute(
+        rows = conn.execute(
             f"""SELECT {_ORDER_COLUMNS} FROM mes.production_orders
                 WHERE game_id = %s AND status = ANY(%s) ORDER BY line_id, position""",
             (game_id, list(QUEUE_STATUSES)),
         ).fetchall()
+        return _cap_completed_orders(rows)
+
+
+def list_orders_for_line(conn: Connection, game_id: str, line_id: str) -> list[Row]:
+    rows = conn.execute(
+        f"""SELECT {_ORDER_COLUMNS} FROM mes.production_orders
+            WHERE game_id = %s AND line_id = %s AND status = ANY(%s) ORDER BY position""",
+        (game_id, line_id, list(QUEUE_STATUSES)),
+    ).fetchall()
+    return _cap_completed_orders(rows)
 
 
 def list_lots(store: GameStore, game_id: str) -> list[Row]:
-    """Every material lot, in the order it arrived, which is the order FIFO uses it."""
+    """All active/segregated lots + at most 50 most recent consumed lots, in arrival order."""
     with store.read(game_id) as conn:
-        return conn.execute(
-            """SELECT lot_id, material, status, quantity, remaining, unit FROM mes.material_lots
+        rows = conn.execute(
+            """SELECT lot_id, material, status, quantity, remaining, unit, received_order,
+                      (status IN ('released', 'in_use')) AS segregable
+               FROM mes.material_lots
                WHERE game_id = %s ORDER BY received_order""",
             (game_id,),
         ).fetchall()
+        allocs = conn.execute(
+            """SELECT lot_id, line_id FROM mes.line_lot_allocations
+               WHERE game_id = %s ORDER BY line_id""",
+            (game_id,),
+        ).fetchall()
+        by_lot: dict[str, list[str]] = {}
+        for row in allocs:
+            by_lot.setdefault(row["lot_id"], []).append(row["line_id"])
+
+        consumed_ids = {
+            r["lot_id"]
+            for r in sorted(
+                (r for r in rows if r["status"] == "consumed"),
+                key=lambda r: r["received_order"],
+                reverse=True,
+            )[:HISTORY_CAP]
+        }
+        result = []
+        for row in rows:
+            if row["status"] == "consumed" and row["lot_id"] not in consumed_ids:
+                continue
+            item = dict(row)
+            item.pop("received_order", None)
+            item["allocated_lines"] = by_lot.get(row["lot_id"], [])
+            result.append(item)
+        return result
 
 
-# Only an order the player planned, before any shift makes it. The level's orders set up the
-# planted problem, so they stay.
+def _cap_completed_orders(rows: list[Row]) -> list[Row]:
+    by_line: dict[str, list[Row]] = {}
+    for row in rows:
+        by_line.setdefault(row["line_id"], []).append(row)
+    kept: list[Row] = []
+    for line_id in sorted(by_line):
+        line_rows = by_line[line_id]
+        completed = [r for r in line_rows if r["status"] == "completed"]
+        keep_completed = {r["order_id"] for r in completed[-HISTORY_CAP:]}
+        for r in line_rows:
+            if r["status"] == "completed" and r["order_id"] not in keep_completed:
+                continue
+            kept.append(r)
+    return kept
+
+
+# Only an order the player planned, before any shift makes it.
 _ORDER_COLUMNS = """order_id, sku_id, line_id, quantity, produced, status, position,
-    (origin = 'player' AND status = 'planned') AS cancellable"""
+    (origin = 'player' AND status = 'planned') AS cancellable,
+    (origin = 'player' AND status = 'planned') AS reorderable"""
 
 
 def _order(conn: Connection, game_id: str, order_id: str) -> Row:
