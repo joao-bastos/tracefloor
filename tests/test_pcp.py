@@ -47,6 +47,7 @@ def test_a_new_order_goes_to_the_end_of_its_line(client):  # criterion 27
         "status": "planned",
         "position": 5,
         "cancellable": True,
+        "reorderable": True,
     }
     queue = client.get(f"/api/games/{game_id}/orders").json()
     assert [order["order_id"] for order in queue if order["line_id"] == "L2"][-1] == "PO-0009"
@@ -154,6 +155,8 @@ def test_the_lots_follow_fifo(client):  # criterion 33
         "quantity": 6000,
         "remaining": 6000,
         "unit": "kg",
+        "segregable": True,
+        "allocated_lines": [],
     }
 
     for _ in range(4):

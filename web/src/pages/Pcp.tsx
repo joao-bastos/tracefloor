@@ -1,11 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { LoaderCircle, Plus } from 'lucide-react'
+import { ArrowDown, ArrowUp, LoaderCircle, Plus } from 'lucide-react'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
-import { api, ApiError, type Game, type Lot, type Order } from '../api/client'
+import { api, ApiError, type Game, type Lot, type Order, type Sku } from '../api/client'
 import { ErrorBanner } from '../components/ErrorBanner'
-import { amount, integer, NO_VALUE } from '../lib/format'
+import { LotsSection } from '../components/LotsSection'
+import { RecipesSection } from '../components/RecipesSection'
+import { integer, NO_VALUE } from '../lib/format'
 import { queueOf } from '../lib/queue'
 import { NotFound } from './NotFound'
 
@@ -30,7 +32,8 @@ export function Pcp() {
   const game = useQuery({ queryKey: ['game', gameId], queryFn: () => api.game(gameId) })
   const orders = useQuery({ queryKey: ['orders', gameId], queryFn: () => api.orders(gameId) })
   const lots = useQuery({ queryKey: ['lots', gameId], queryFn: () => api.lots(gameId) })
-  const queries = [game, orders, lots]
+  const skus = useQuery({ queryKey: ['skus', gameId], queryFn: () => api.skus(gameId) })
+  const queries = [game, orders, lots, skus]
 
   if (queries.some((query) => query.error instanceof ApiError && query.error.code === 'game_not_found')) {
     return <NotFound title={t('error.gameNotFoundTitle')} text={t('error.code.game_not_found')} />
@@ -38,7 +41,7 @@ export function Pcp() {
   const error = queries.find((query) => query.error)?.error
   // A change may have been made even when its answer was lost: show what the server holds now.
   const reload = () => {
-    for (const key of ['game', 'orders', 'lots']) {
+    for (const key of ['game', 'orders', 'lots', 'skus']) {
       void queryClient.invalidateQueries({ queryKey: [key, gameId] })
     }
   }
@@ -58,15 +61,27 @@ export function Pcp() {
         <p role="status">{t('pcp.loading')}</p>
       )}
       {error && <ErrorBanner error={error} onRetry={reload} />}
-      {game.data && orders.data && lots.data && (
-        <Planning game={game.data} orders={orders.data} lots={lots.data} onRetry={reload} />
+      {game.data && orders.data && lots.data && skus.data && (
+        <Planning
+          game={game.data}
+          orders={orders.data}
+          lots={lots.data}
+          skus={skus.data}
+          onRetry={reload}
+        />
       )}
     </main>
   )
 }
 
-function Planning(props: { game: Game; orders: Order[]; lots: Lot[]; onRetry: () => void }) {
-  const { game, orders, lots, onRetry } = props
+function Planning(props: {
+  game: Game
+  orders: Order[]
+  lots: Lot[]
+  skus: Sku[]
+  onRetry: () => void
+}) {
+  const { game, orders, lots, skus, onRetry } = props
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [announcement, setAnnouncement] = useState('')
@@ -82,16 +97,28 @@ function Planning(props: { game: Game; orders: Order[]; lots: Lot[]; onRetry: ()
     },
   })
 
+  const reorder = useMutation({
+    mutationFn: ({ lineId, orderIds }: { lineId: string; orderIds: string[] }) =>
+      api.reorderOrders(game.game_id, lineId, orderIds),
+    onSuccess: async (_, vars) => {
+      await refresh()
+      setAnnouncement(t('pcp.queue.reordered', { line: vars.lineId }))
+    },
+  })
+
+  const queueError = cancel.error ?? reorder.error
+
   return (
     <>
       <p role="status" className="sr-only">
         {announcement}
       </p>
-      {cancel.error && (
+      {queueError && (
         <ErrorBanner
-          error={cancel.error}
+          error={queueError}
           onRetry={() => {
             cancel.reset()
+            reorder.reset()
             onRetry()
           }}
         />
@@ -118,17 +145,31 @@ function Planning(props: { game: Game; orders: Order[]; lots: Lot[]; onRetry: ()
               shownOnPhone={shownLine === line.line_id}
               lineId={line.line_id}
               orders={queueOf(orders, line.line_id)}
+              finished={game.status === 'finished'}
               cancelling={cancel.isPending ? cancel.variables : undefined}
+              reordering={reorder.isPending}
               onCancel={(orderId) => {
                 if (cancel.isPending) return
                 cancel.reset()
                 cancel.mutate(orderId)
               }}
+              onReorder={(orderIds) => {
+                if (reorder.isPending) return
+                reorder.reset()
+                reorder.mutate({ lineId: line.line_id, orderIds })
+              }}
             />
           ))}
         </div>
       </div>
-      <Lots lots={lots} />
+      <LotsSection game={game} lots={lots} onAnnounce={setAnnouncement} onRetry={onRetry} />
+      <RecipesSection
+        gameId={game.game_id}
+        finished={game.status === 'finished'}
+        skus={skus}
+        onAnnounce={setAnnouncement}
+        onRetry={onRetry}
+      />
     </>
   )
 }
@@ -282,13 +323,32 @@ function Queue(props: {
   shownOnPhone: boolean
   lineId: string
   orders: Order[]
+  finished: boolean
   cancelling: string | undefined
+  reordering: boolean
   onCancel: (orderId: string) => void
+  onReorder: (orderIds: string[]) => void
 }) {
-  const { shownOnPhone, lineId, orders, cancelling, onCancel } = props
+  const { shownOnPhone, lineId, orders, finished, cancelling, reordering, onCancel, onReorder } =
+    props
   const { t, i18n } = useTranslation()
   const language = i18n.resolvedLanguage ?? 'en'
   const headingId = useId()
+  const reorderableIds = orders.filter((o) => o.reorderable).map((o) => o.order_id)
+
+  const move = (orderId: string, delta: -1 | 1) => {
+    const idx = reorderableIds.indexOf(orderId)
+    const nextIdx = idx + delta
+    if (idx < 0 || nextIdx < 0 || nextIdx >= reorderableIds.length) return
+    const next = [...reorderableIds]
+    const current = next[idx]
+    const target = next[nextIdx]
+    if (current === undefined || target === undefined) return
+    next[idx] = target
+    next[nextIdx] = current
+    onReorder(next)
+  }
+
   return (
     <section
       aria-labelledby={headingId}
@@ -305,117 +365,77 @@ function Queue(props: {
         <p className="text-text-secondary">{t('pcp.queue.empty')}</p>
       ) : (
         <ol className="grid gap-3">
-          {orders.map((order) => (
-            <li
-              key={order.order_id}
-              data-testid={order.order_id}
-              className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-box border-2 border-outline-soft p-3"
-            >
-              <span className="id-tag">{order.order_id}</span>
-              <span className="font-mono text-sm">{order.sku_id}</span>
-              <span
-                className={`rounded-box border px-1.5 py-0.5 text-xs font-medium ${
-                  order.status === 'planned' ? 'border-dashed border-outline-soft' : 'border-outline-soft bg-surface-sunken'
-                }`}
+          {orders.map((order) => {
+            const rIdx = reorderableIds.indexOf(order.order_id)
+            return (
+              <li
+                key={order.order_id}
+                data-testid={order.order_id}
+                className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-box border-2 border-outline-soft p-3"
               >
-                {t(`pcp.orderStatus.${order.status}`)}
-              </span>
-              <span className="text-sm">
-                <span className="text-text-secondary">{t('pcp.queue.produced')} </span>
-                <span className="font-mono tabular-nums">
-                  {t('pcp.queue.amount', {
-                    produced: integer(order.produced, language),
-                    quantity: integer(order.quantity, language),
-                  })}
-                </span>
-              </span>
-              {order.cancellable && (
-                <button
-                  type="button"
-                  className="btn btn-secondary ml-auto min-h-11 px-3 text-sm"
-                  aria-label={t('pcp.queue.cancelOrder', { order: order.order_id })}
-                  aria-disabled={cancelling !== undefined}
-                  onClick={() => onCancel(order.order_id)}
+                <span className="id-tag">{order.order_id}</span>
+                <span className="font-mono text-sm">{order.sku_id}</span>
+                <span
+                  className={`rounded-box border px-1.5 py-0.5 text-xs font-medium ${
+                    order.status === 'planned'
+                      ? 'border-dashed border-outline-soft'
+                      : 'border-outline-soft bg-surface-sunken'
+                  }`}
                 >
-                  {cancelling === order.order_id && (
-                    <LoaderCircle aria-hidden className="size-4 motion-safe:animate-spin" />
-                  )}
-                  {t('pcp.queue.cancel')}
-                </button>
-              )}
-            </li>
-          ))}
+                  {t(`pcp.orderStatus.${order.status}`)}
+                </span>
+                <span className="text-sm">
+                  <span className="text-text-secondary">{t('pcp.queue.produced')} </span>
+                  <span className="font-mono tabular-nums">
+                    {t('pcp.queue.amount', {
+                      produced: integer(order.produced, language),
+                      quantity: integer(order.quantity, language),
+                    })}
+                  </span>
+                </span>
+                {order.reorderable && !finished && reorderableIds.length > 1 && (
+                  <span className="inline-flex items-center gap-1">
+                    <button
+                      type="button"
+                      className="btn btn-secondary min-h-11 px-2 text-xs"
+                      aria-label={t('pcp.queue.moveUp', { order: order.order_id })}
+                      aria-disabled={reordering || rIdx <= 0}
+                      onClick={() => !reordering && rIdx > 0 && move(order.order_id, -1)}
+                    >
+                      <ArrowUp aria-hidden className="size-4" />
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-secondary min-h-11 px-2 text-xs"
+                      aria-label={t('pcp.queue.moveDown', { order: order.order_id })}
+                      aria-disabled={reordering || rIdx >= reorderableIds.length - 1}
+                      onClick={() =>
+                        !reordering && rIdx < reorderableIds.length - 1 && move(order.order_id, 1)
+                      }
+                    >
+                      <ArrowDown aria-hidden className="size-4" />
+                    </button>
+                  </span>
+                )}
+                {order.cancellable && (
+                  <button
+                    type="button"
+                    className="btn btn-secondary ml-auto min-h-11 px-3 text-sm"
+                    aria-label={t('pcp.queue.cancelOrder', { order: order.order_id })}
+                    aria-disabled={cancelling !== undefined}
+                    onClick={() => onCancel(order.order_id)}
+                  >
+                    {cancelling === order.order_id && (
+                      <LoaderCircle aria-hidden className="size-4 motion-safe:animate-spin" />
+                    )}
+                    {t('pcp.queue.cancel')}
+                  </button>
+                )}
+              </li>
+            )
+          })}
         </ol>
       )}
-    </section>
-  )
-}
-
-function Lots({ lots }: { lots: Lot[] }) {
-  const { t, i18n } = useTranslation()
-  const language = i18n.resolvedLanguage ?? 'en'
-  const headingId = useId()
-  const cell = 'px-3 py-2'
-  const lotAmount = (lot: Lot) =>
-    t('pcp.lots.amount', {
-      remaining: amount(lot.remaining, language),
-      quantity: amount(lot.quantity, language),
-      unit: t(`pcp.unit.${lot.unit}`),
-    })
-  return (
-    <section aria-labelledby={headingId} className="card grid gap-3">
-      <div>
-        <h2 id={headingId} className="text-xl">
-          {t('pcp.lots.title')}
-        </h2>
-        <p className="mt-1 text-sm text-text-secondary">{t('pcp.lots.hint')}</p>
-      </div>
-      <ul aria-labelledby={headingId} className="grid text-sm md:hidden">
-        {lots.map((lot) => (
-          <li
-            key={lot.lot_id}
-            data-testid={lot.lot_id}
-            className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-divider py-2 first:border-0"
-          >
-            <span className="id-tag">{lot.lot_id}</span>
-            <span>{t(`pcp.lotStatus.${lot.status}`)}</span>
-            <span className="ml-auto font-mono tabular-nums">{lotAmount(lot)}</span>
-          </li>
-        ))}
-      </ul>
-      <table
-        aria-labelledby={headingId}
-        className="hidden w-full border-collapse text-left text-sm md:table"
-      >
-        <thead className="bg-surface-sunken">
-          <tr>
-            <th scope="col" className={cell}>
-              {t('pcp.lots.lot')}
-            </th>
-            <th scope="col" className={cell}>
-              {t('pcp.lots.material')}
-            </th>
-            <th scope="col" className={cell}>
-              {t('pcp.lots.status')}
-            </th>
-            <th scope="col" className={`${cell} text-right`}>
-              {t('pcp.lots.remaining')}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {lots.map((lot) => (
-            <tr key={lot.lot_id} data-testid={lot.lot_id} className="border-t border-divider">
-              <th scope="row" className={`${cell} font-normal`}>
-                <span className="id-tag">{lot.lot_id}</span>
-              </th>
-              <td className={cell}>{t(`pcp.material.${lot.material}`)}</td>
-              <td className={cell}>{t(`pcp.lotStatus.${lot.status}`)}</td>
-              <td className={`${cell} text-right font-mono tabular-nums`}>{lotAmount(lot)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
     </section>
   )
 }

@@ -11,9 +11,18 @@
     "shifts_one": "{{count}} turno",
     "shifts_other": "{{count}} turnos",
     "difficulty": "Dificuldade {{value}} de 5",
-    "loading": "Carregando as fases…"
+    "loading": "Carregando as fases…",
+    "sandbox": {
+      "title": "Modo Sandbox 24h",
+      "description": "Operação contínua sem limite de turnos, com paradas e refugo aleatórios por semente e virada automática de turno (T1, T2, T3).",
+      "seed": "Semente (opcional)",
+      "seedPlaceholder": "42",
+      "start": "Iniciar sandbox",
+      "starting": "Iniciando…"
+    }
   },
   "level": {
+    "sandbox": "Sandbox 24h",
     "film_lot_defect": "Lote de filme defeituoso",
     "changeover_micro_stops": "Microparadas após troca de sabor",
     "dough_moisture": "Massa fora da umidade",
@@ -22,15 +31,28 @@
   },
   "plant": {
     "clock": "Dia {{day}} · Turno {{shift}}",
+    "clockTime": "{{time}} · {{elapsed}} / 480 min",
     "progress": "{{done}} de {{total}} turnos rodados",
+    "sandboxProgress": "Contínuo 24h · {{done}} turnos concluídos",
     "runShift": "Rodar turno",
+    "finishShift": "Finalizar turno",
     "running": "Rodando turno…",
+    "play": "Play",
+    "pause": "Pausar",
+    "speed": "Velocidade",
+    "speed1x": "1x",
+    "speed5x": "5x",
+    "step15m": "+15m",
+    "step1h": "+1h",
+    "autoPaused": "Play pausado automaticamente após 24h simuladas (96 ticks). Clique em Play para continuar.",
     "shiftDone": "Turno {{shift}} do dia {{day}} concluído.",
     "complete": "Fase concluída",
     "completeHint": "Não há mais turnos para rodar.",
     "allLevels": "Todas as fases",
     "loading": "Carregando a fábrica…",
-    "line": "Linha {{number}}"
+    "line": "Linha {{number}}",
+    "pauseLine": "Pausar linha",
+    "resumeLine": "Retomar linha"
   },
   "station": {
     "kind": {
@@ -44,6 +66,15 @@
       "stopped": "PARADA",
       "idle": "Sem ordem",
       "notStarted": "Não iniciada"
+    },
+    "live": {
+      "running": "Rodando",
+      "stopped": "Parada agora",
+      "setup": "Setup",
+      "paused": "Pausada",
+      "starved": "Sem material",
+      "maintenance": "Manutenção",
+      "idle": "Ociosa"
     },
     "downtime": "{{minutes}} min parada"
   },
@@ -68,7 +99,11 @@
     "high_scrap": "Refugo alto",
     "feed_gap": "Falha de alimentação",
     "film_splice": "Emenda de filme",
-    "case_misfeed": "Falha no encaixotamento"
+    "case_misfeed": "Falha no encaixotamento",
+    "material_shortage": "Falta de material",
+    "changeover_setup": "Setup de troca",
+    "operator_pause": "Pausa do operador",
+    "planned_maintenance": "Manutenção planejada"
   },
   "error": {
     "tryAgain": "Tentar de novo",
@@ -84,11 +119,28 @@
       "level_not_found": "Esta fase não existe.",
       "level_not_available": "Esta fase ainda está bloqueada.",
       "invalid_request": "O servidor não aceitou este pedido.",
+      "invalid_steps": "Os passos precisam ser um número inteiro entre 1 e 32.",
+      "invalid_sku": "Confira o ID (SKU-XXXX), nome, velocidade ideal (10–500) e setup (0–120 min).",
+      "invalid_bom": "Informe quantidades positivas para os 4 materiais (rolos inteiros para Filme).",
+      "sku_already_exists": "Já existe um SKU com este ID neste jogo.",
       "sku_not_found": "Este SKU não existe.",
       "line_not_found": "Esta linha não existe.",
       "invalid_quantity": "Digite um número inteiro de pacotes acima de 0.",
       "order_not_found": "Esta ordem não existe.",
       "order_not_cancellable": "Só uma ordem planejada criada no PCP pode ser cancelada.",
+      "order_not_reorderable": "Só ordens planejadas criadas pelo jogador podem ser reordenadas.",
+      "invalid_reorder": "Sequência de ordens inválida para esta linha.",
+      "invalid_material": "Escolha Massa, Recheio, Filme ou Caixa.",
+      "lot_not_found": "Este lote de material não existe.",
+      "lot_not_segregable": "Só lotes liberados ou em uso podem ser segregados.",
+      "lot_not_available": "Este lote não está disponível para alocação.",
+      "material_mismatch": "Este lote não corresponde ao material selecionado.",
+      "station_not_found": "Esta estação não existe.",
+      "invalid_duration": "Escolha 15, 30, 45 ou 60 minutos.",
+      "maintenance_already_active": "Outra estação desta linha já tem manutenção agendada.",
+      "downtime_not_found": "Este evento de parada não existe.",
+      "invalid_reason": "Escolha um motivo de parada válido.",
+      "invalid_note": "A observação deve ter no máximo 200 caracteres.",
       "unknown": "Algo deu errado."
     }
   },
@@ -120,7 +172,10 @@
       "amount": "{{produced}} / {{quantity}}",
       "cancel": "Cancelar",
       "cancelOrder": "Cancelar {{order}}",
-      "cancelled": "{{order}} cancelada."
+      "cancelled": "{{order}} cancelada.",
+      "moveUp": "Subir {{order}}",
+      "moveDown": "Descer {{order}}",
+      "reordered": "Fila atualizada para {{line}}."
     },
     "orderStatus": {
       "planned": "Planejada",
@@ -135,12 +190,32 @@
       "material": "Material",
       "status": "Situação",
       "remaining": "Saldo",
-      "amount": "{{remaining}} de {{quantity}} {{unit}}"
+      "actions": "Ações",
+      "amount": "{{remaining}} de {{quantity}} {{unit}}",
+      "receive": "Receber lote",
+      "receiveQuantity": "Quantidade (opcional)",
+      "defaultQuantity": "Padrão",
+      "receiveSubmit": "Confirmar recebimento",
+      "received": "{{lot}} recebido.",
+      "autoReplenishEnabled": "Reposição automática: Ligada",
+      "autoReplenishDisabled": "Reposição automática: Desligada",
+      "autoReplenishOn": "Reposição automática ligada.",
+      "autoReplenishOff": "Reposição automática desligada.",
+      "allocationsTitle": "Alocação de lotes por linha (substitui FIFO)",
+      "allocateLabel": "Lote de {{material}} alocado para {{line}}",
+      "fifoAuto": "FIFO (automático)",
+      "allocatedMsg": "{{lot}} alocado para {{line}}.",
+      "fifoMsg": "{{material}} na {{line}} voltou para FIFO.",
+      "segregate": "Segregar",
+      "segregateLot": "Segregar {{lot}}",
+      "confirmSegregate": "Confirmar segregação",
+      "segregatedMsg": "{{lot}} segregado."
     },
     "lotStatus": {
       "released": "Liberado",
       "in_use": "Em uso",
-      "consumed": "Consumido"
+      "consumed": "Consumido",
+      "segregated": "Segregado"
     },
     "material": {
       "DOUGH": "Massa",
@@ -152,6 +227,96 @@
       "kg": "kg",
       "roll": "rolos",
       "unit": "unidades"
+    },
+    "recipes": {
+      "title": "Produtos e Receitas",
+      "hint": "Cada SKU define sua BOM, velocidade ideal e tempo de setup na troca de sabor. Alterações valem para ticks futuros.",
+      "origin": { "builtin": "Padrão", "player": "Personalizado" },
+      "summary": "Velocidade ideal: {{rate}} pct/min · Setup: {{setup}} min",
+      "bomItem": "{{material}}: {{quantity}} {{unit}}",
+      "edit": "Editar",
+      "editRecipe": "Editar {{name}}",
+      "editing": "Editando receita",
+      "save": "Salvar receita",
+      "cancel": "Cancelar",
+      "createTitle": "Novo produto",
+      "code": "Código do produto",
+      "codePlaceholder": "SKU-LIMAO",
+      "name": "Nome do produto",
+      "rate": "Velocidade (pct/min)",
+      "setup": "Setup (min)",
+      "createSubmit": "Criar produto",
+      "created": "{{sku}} criado.",
+      "updated": "{{sku}} atualizado.",
+      "bomLabel": {
+        "DOUGH": "Massa (kg/pct)",
+        "FILL": "Recheio (kg/pct)",
+        "FILM": "Filme (rolos/turno)",
+        "BOX": "Caixa (un/pct)"
+      }
     }
+  },
+  "reason": {
+    "mechanical_failure": "Falha mecânica",
+    "material_defect": "Defeito de material",
+    "changeover_setup": "Setup de troca",
+    "electrical_fault": "Falha elétrica",
+    "sensor_drift": "Desvio de sensor",
+    "operator_pause": "Pausa do operador",
+    "material_shortage": "Falta de material",
+    "planned_maintenance": "Manutenção planejada",
+    "other": "Outro"
+  },
+  "stationDetail": {
+    "loading": "Carregando detalhes da máquina…",
+    "notFoundTitle": "Estação não encontrada",
+    "backToFactory": "Voltar à fábrica",
+    "currentShift": "Turno atual: {{shift}}",
+    "maintenanceRemaining": "Manutenção: faltam {{minutes}} min",
+    "tunedUntil": "Ajustada até o turno {{shift}}",
+    "metricsTitle": "Métricas da linha {{line}} (turno atual)",
+    "orderAndLots": "Ordem ativa e lotes de material",
+    "noActiveOrder": "Nenhuma ordem ativa nesta linha.",
+    "activeLots": "Lotes de material em uso",
+    "maintenanceTitle": "Agendar manutenção",
+    "maintenanceHint": "Agenda manutenção planejada nesta máquina e reduz paradas aleatórias pelos próximos 2 turnos.",
+    "duration": "Duração",
+    "durationOption": "{{minutes}} min",
+    "scheduleMaintenance": "Agendar manutenção",
+    "maintenanceScheduled": "Manutenção de {{minutes}} min agendada em {{station}}.",
+    "linePausedMsg": "{{line}} pausada.",
+    "lineResumedMsg": "{{line}} retomada.",
+    "downtimeTitle": "Paradas do turno e apontamento do operador",
+    "noShiftsYet": "Nenhum turno registrado ainda.",
+    "noDowntime": "Nenhuma parada registrada neste turno.",
+    "downtimeClass": {
+      "planned": "Planejada",
+      "unplanned": "Não planejada"
+    },
+    "eventWindow": "Min {{start}} · {{minutes}} min",
+    "classifiedAs": "Classificada como:",
+    "reasonLabel": "Motivo do operador",
+    "reasonFor": "Motivo do operador para {{event}}",
+    "noteLabel": "Observação (opcional)",
+    "notePlaceholder": "Observação (máx. 200 caracteres)",
+    "saveClassification": "Salvar apontamento",
+    "classifiedMsg": "{{event}} classificada.",
+    "historyTitle": "Histórico recente de turnos (últimos 10)",
+    "downtimeCol": "Parada"
+  },
+  "lotTrace": {
+    "loading": "Carregando rastreio do lote…",
+    "notFoundTitle": "Lote não encontrado",
+    "backToPcp": "Voltar ao PCP",
+    "title": "Genealogia do lote de {{material}}",
+    "segregateLot": "Segregar lote",
+    "notConsumedYet": "Este lote ainda não foi consumido.",
+    "consumptionsTitle": "Consumos (ordens e turnos)",
+    "order": "Ordem",
+    "consumed": "Consumido",
+    "downtimeTitle": "Paradas ligadas",
+    "noDowntime": "Nenhuma parada registrada nos turnos em que este lote foi usado.",
+    "incidentsTitle": "Incidentes ligados",
+    "noIncidents": "Nenhum incidente registrado nos turnos em que este lote foi usado."
   }
 }

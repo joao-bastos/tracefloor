@@ -9,6 +9,22 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
 from ai.triage import IncidentNotFound, LLMNotConfigured, TriageFailed
+from sim.engine import InvalidSteps
+from sim.operations import (
+    DowntimeNotFound,
+    InvalidDuration,
+    InvalidMaterial,
+    InvalidNote,
+    InvalidReason,
+    InvalidReorder,
+    LotNotAvailable,
+    LotNotFound,
+    LotNotSegregable,
+    MaintenanceAlreadyActive,
+    MaterialMismatch,
+    OrderNotReorderable,
+    StationNotFound,
+)
 from sim.pcp import (
     InvalidQuantity,
     LineNotFound,
@@ -16,6 +32,7 @@ from sim.pcp import (
     OrderNotFound,
     SkuNotFound,
 )
+from sim.recipes import InvalidBom, InvalidSku, RecipeNotFound, SkuAlreadyExists
 from sim.store import (
     DatabaseUnavailable,
     GameFinished,
@@ -32,6 +49,11 @@ DOMAIN_ERRORS: dict[type[Exception], tuple[int, str, str]] = {
     GameNotFound: (404, "game_not_found", "This game does not exist."),
     DatabaseUnavailable: (503, "database_unavailable", "The database is not answering."),
     GameFinished: (409, "game_finished", "This game has no shifts left."),
+    InvalidSteps: (422, "invalid_steps", "Steps must be a whole number between 1 and 32."),
+    InvalidSku: (422, "invalid_sku", "The SKU definition is not valid."),
+    InvalidBom: (422, "invalid_bom", "The bill of materials is not valid."),
+    SkuAlreadyExists: (409, "sku_already_exists", "This SKU already exists in this game."),
+    RecipeNotFound: (404, "sku_not_found", "This SKU does not exist."),
     SkuNotFound: (422, "sku_not_found", "This SKU does not exist."),
     LineNotFound: (422, "line_not_found", "This line does not exist."),
     InvalidQuantity: (422, "invalid_quantity", "The quantity must be a whole number above 0."),
@@ -41,6 +63,31 @@ DOMAIN_ERRORS: dict[type[Exception], tuple[int, str, str]] = {
         "order_not_cancellable",
         "Only a planned order made in the PCP can be cancelled.",
     ),
+    OrderNotReorderable: (
+        409,
+        "order_not_reorderable",
+        "Only planned orders created by the player can be reordered.",
+    ),
+    InvalidReorder: (422, "invalid_reorder", "Provide all reorderable orders for this line."),
+    InvalidMaterial: (422, "invalid_material", "Material must be DOUGH, FILL, FILM or BOX."),
+    LotNotFound: (404, "lot_not_found", "This material lot does not exist."),
+    LotNotSegregable: (
+        409,
+        "lot_not_segregable",
+        "Only released or in-use lots can be segregated.",
+    ),
+    LotNotAvailable: (409, "lot_not_available", "This lot is not available for allocation."),
+    MaterialMismatch: (422, "material_mismatch", "This lot does not match the requested material."),
+    StationNotFound: (404, "station_not_found", "This station does not exist."),
+    InvalidDuration: (422, "invalid_duration", "Maintenance duration must be 15, 30, 45 or 60."),
+    MaintenanceAlreadyActive: (
+        409,
+        "maintenance_already_active",
+        "Another station on this line already has maintenance scheduled.",
+    ),
+    DowntimeNotFound: (404, "downtime_not_found", "This downtime event does not exist."),
+    InvalidReason: (422, "invalid_reason", "Unknown operator downtime reason."),
+    InvalidNote: (422, "invalid_note", "Operator note must be 200 characters or fewer."),
     IncidentNotFound: (404, "incident_not_found", "This incident does not exist."),
     LLMNotConfigured: (503, "llm_not_configured", "No AI model is configured."),
 }

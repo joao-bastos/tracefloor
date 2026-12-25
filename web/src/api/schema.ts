@@ -51,6 +51,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/games/{game_id}/ticks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Advance Ticks */
+        post: operations["advance_ticks_api_games__game_id__ticks_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/games/{game_id}/shifts": {
         parameters: {
             query?: never;
@@ -113,11 +130,200 @@ export interface paths {
         /** Get Lots */
         get: operations["get_lots_api_games__game_id__lots_get"];
         put?: never;
+        /** Post Lot */
+        post: operations["post_lot_api_games__game_id__lots_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/games/{game_id}/lots/{lot_id}/segregate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Segregate Lot */
+        post: operations["post_segregate_lot_api_games__game_id__lots__lot_id__segregate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/games/{game_id}/lines/{line_id}/lots/{material}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put Line Lot */
+        put: operations["put_line_lot_api_games__game_id__lines__line_id__lots__material__put"];
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
+        trace?: never;
+    };
+    "/api/games/{game_id}/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Settings */
+        patch: operations["patch_settings_api_games__game_id__settings_patch"];
+        trace?: never;
+    };
+    "/api/games/{game_id}/lines/{line_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Line */
+        patch: operations["patch_line_api_games__game_id__lines__line_id__patch"];
+        trace?: never;
+    };
+    "/api/games/{game_id}/lines/{line_id}/orders/reorder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Put Reorder Orders */
+        put: operations["put_reorder_orders_api_games__game_id__lines__line_id__orders_reorder_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/games/{game_id}/stations/{station_id}/maintenance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Post Maintenance */
+        post: operations["post_maintenance_api_games__game_id__stations__station_id__maintenance_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/games/{game_id}/downtime/{event_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Downtime */
+        patch: operations["patch_downtime_api_games__game_id__downtime__event_id__patch"];
+        trace?: never;
+    };
+    "/api/games/{game_id}/stations/{station_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Station Detail */
+        get: operations["get_station_detail_api_games__game_id__stations__station_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/games/{game_id}/lots/{lot_id}/trace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Lot Trace */
+        get: operations["get_lot_trace_api_games__game_id__lots__lot_id__trace_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/games/{game_id}/skus": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Skus */
+        get: operations["get_skus_api_games__game_id__skus_get"];
+        put?: never;
+        /** Post Sku */
+        post: operations["post_sku_api_games__game_id__skus_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/games/{game_id}/skus/{sku_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Patch Sku */
+        patch: operations["patch_sku_api_games__game_id__skus__sku_id__patch"];
         trace?: never;
     };
     "/api/games/{game_id}/incidents/{incident_id}/triage": {
@@ -141,6 +347,47 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActiveLotOut */
+        ActiveLotOut: {
+            /**
+             * Material
+             * @enum {string}
+             */
+            material: "DOUGH" | "FILL" | "FILM" | "BOX";
+            /** Lot Id */
+            lot_id: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "mounted" | "allocated" | "consumed" | "fifo" | "none";
+            /** Status */
+            status: ("released" | "in_use" | "consumed" | "segregated") | null;
+            /** Remaining */
+            remaining: number | null;
+            /** Unit */
+            unit: ("kg" | "roll" | "unit") | null;
+        };
+        /** BomItem */
+        BomItem: {
+            /**
+             * Material
+             * @enum {string}
+             */
+            material: "DOUGH" | "FILL" | "FILM" | "BOX";
+            /** Quantity */
+            quantity: number;
+            /**
+             * Unit
+             * @enum {string}
+             */
+            unit: "kg" | "roll" | "unit";
+            /**
+             * Basis
+             * @enum {string}
+             */
+            basis: "per_pack" | "per_shift_roll";
+        };
         /** Cause */
         Cause: {
             /**
@@ -165,6 +412,39 @@ export interface components {
              * @description IDs of the records that support this cause
              */
             evidence_ids: string[];
+        };
+        /** DowntimeClassifyIn */
+        DowntimeClassifyIn: {
+            /** Operator Reason */
+            operator_reason: string;
+            /** Operator Note */
+            operator_note?: string | null;
+        };
+        /** DowntimeEventOut */
+        DowntimeEventOut: {
+            /** Event Id */
+            event_id: string;
+            /** Shift Id */
+            shift_id: string;
+            /** Station Id */
+            station_id: string;
+            /**
+             * Downtime Class
+             * @enum {string}
+             */
+            downtime_class: "unplanned" | "planned";
+            /** Symptom */
+            symptom: string;
+            /** Start Minute */
+            start_minute: number;
+            /** Minutes */
+            minutes: number;
+            /** Operator Reason */
+            operator_reason: string | null;
+            /** Operator Note */
+            operator_note: string | null;
+            /** Classified At Shift */
+            classified_at_shift: string | null;
         };
         /** ErrorDetail */
         ErrorDetail: {
@@ -194,6 +474,11 @@ export interface components {
             game_id: string;
             /** Level Id */
             level_id: string;
+            /**
+             * Mode
+             * @enum {string}
+             */
+            mode: "level" | "sandbox";
             /** Seed */
             seed: number;
             /**
@@ -202,13 +487,21 @@ export interface components {
              */
             status: "running" | "finished";
             /** Shift Count */
-            shift_count: number;
+            shift_count: number | null;
             /** Shifts Run */
             shifts_run: number;
             /** Day */
             day: number;
             /** Shift */
             shift: ("T1" | "T2" | "T3") | null;
+            /** Shift Minute */
+            shift_minute: number;
+            /** Clock Time */
+            clock_time: string;
+            /** Shift In Progress */
+            shift_in_progress: boolean;
+            /** Auto Replenish */
+            auto_replenish: boolean;
             /** Last Shift Id */
             last_shift_id: string | null;
             /** Lines */
@@ -257,10 +550,32 @@ export interface components {
              */
             difficulty: number | null;
         };
+        /** LineLotAllocationIn */
+        LineLotAllocationIn: {
+            /** Lot Id */
+            lot_id: string | null;
+        };
+        /** LineLotAllocationOut */
+        LineLotAllocationOut: {
+            /** Line Id */
+            line_id: string;
+            /**
+             * Material
+             * @enum {string}
+             */
+            material: "DOUGH" | "FILL" | "FILM" | "BOX";
+            /** Lot Id */
+            lot_id: string | null;
+        };
         /** LineOut */
         LineOut: {
             /** Line Id */
             line_id: string;
+            /**
+             * Paused
+             * @default false
+             */
+            paused: boolean;
             /** Oee */
             oee: number | null;
             /** Availability */
@@ -273,11 +588,43 @@ export interface components {
             scrap_rate: number | null;
             /**
              * Produced
-             * @description Good packs made in the last shift
+             * @description Good packs made in the current or last shift
              */
             produced: number;
             /** Stations */
             stations: components["schemas"]["StationOut"][];
+        };
+        /** LinePauseUpdate */
+        LinePauseUpdate: {
+            /** Paused */
+            paused: boolean;
+        };
+        /** LotConsumptionOut */
+        LotConsumptionOut: {
+            /** Shift Id */
+            shift_id: string;
+            /** Line Id */
+            line_id: string;
+            /** Order Id */
+            order_id: string;
+            /** Sku Id */
+            sku_id: string;
+            /** Quantity */
+            quantity: number;
+            /**
+             * Order Status
+             * @enum {string}
+             */
+            order_status: "planned" | "running" | "completed" | "cancelled";
+            /** Order Produced */
+            order_produced: number;
+        };
+        /** LotCreate */
+        LotCreate: {
+            /** Material */
+            material: string;
+            /** Quantity */
+            quantity?: number | null;
         };
         /** LotOut */
         LotOut: {
@@ -292,7 +639,7 @@ export interface components {
              * Status
              * @enum {string}
              */
-            status: "released" | "in_use" | "consumed";
+            status: "released" | "in_use" | "consumed" | "segregated";
             /** Quantity */
             quantity: number;
             /** Remaining */
@@ -302,6 +649,32 @@ export interface components {
              * @enum {string}
              */
             unit: "kg" | "roll" | "unit";
+            /** Segregable */
+            segregable: boolean;
+            /** Allocated Lines */
+            allocated_lines: string[];
+        };
+        /** LotTraceOut */
+        LotTraceOut: {
+            /** Game Id */
+            game_id: string;
+            /**
+             * Game Status
+             * @enum {string}
+             */
+            game_status: "running" | "finished";
+            lot: components["schemas"]["LotOut"];
+            /** Consumptions */
+            consumptions: components["schemas"]["LotConsumptionOut"][];
+            /** Related Downtime */
+            related_downtime: components["schemas"]["DowntimeEventOut"][];
+            /** Related Incidents */
+            related_incidents: components["schemas"]["IncidentOut"][];
+        };
+        /** MaintenanceIn */
+        MaintenanceIn: {
+            /** Duration Minutes */
+            duration_minutes: number;
         };
         /** OrderCreate */
         OrderCreate: {
@@ -339,6 +712,16 @@ export interface components {
              * @description Only an order the player planned, while still planned
              */
             cancellable: boolean;
+            /**
+             * Reorderable
+             * @description Only an order the player planned, while still planned
+             */
+            reorderable: boolean;
+        };
+        /** OrderReorder */
+        OrderReorder: {
+            /** Order Ids */
+            order_ids: string[];
         };
         /** RecommendedAction */
         RecommendedAction: {
@@ -355,6 +738,130 @@ export interface components {
             /** Rationale */
             rationale: string;
         };
+        /** SettingsUpdate */
+        SettingsUpdate: {
+            /** Auto Replenish */
+            auto_replenish: boolean;
+        };
+        /** SkuCreate */
+        SkuCreate: {
+            /** Sku Id */
+            sku_id: string;
+            /** Name */
+            name: string;
+            /** Ideal Rate Ppm */
+            ideal_rate_ppm: number;
+            /** Setup Minutes */
+            setup_minutes: number;
+            /** Bom */
+            bom: components["schemas"]["BomItem"][];
+        };
+        /** SkuOut */
+        SkuOut: {
+            /** Sku Id */
+            sku_id: string;
+            /** Name */
+            name: string;
+            /**
+             * Origin
+             * @enum {string}
+             */
+            origin: "builtin" | "player";
+            /** Ideal Rate Ppm */
+            ideal_rate_ppm: number;
+            /** Setup Minutes */
+            setup_minutes: number;
+            /** Bom */
+            bom: components["schemas"]["BomItem"][];
+        };
+        /** SkuUpdate */
+        SkuUpdate: {
+            /** Name */
+            name?: string | null;
+            /** Ideal Rate Ppm */
+            ideal_rate_ppm?: number | null;
+            /** Setup Minutes */
+            setup_minutes?: number | null;
+            /** Bom */
+            bom?: components["schemas"]["BomItem"][] | null;
+        };
+        /** StationDetailOut */
+        StationDetailOut: {
+            /** Game Id */
+            game_id: string;
+            /**
+             * Game Status
+             * @enum {string}
+             */
+            game_status: "running" | "finished";
+            /** Station Id */
+            station_id: string;
+            /** Line Id */
+            line_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "forming" | "flowpack" | "inspection";
+            /** Status */
+            status: ("ok" | "alert" | "stopped" | "idle") | null;
+            /** Live Status */
+            live_status: ("running" | "stopped" | "setup" | "paused" | "starved" | "maintenance" | "idle") | null;
+            /** Downtime Min */
+            downtime_min: number;
+            /** Symptom */
+            symptom: string | null;
+            /** Maintenance Remaining Min */
+            maintenance_remaining_min: number;
+            /** Tuned Until Shift */
+            tuned_until_shift: number | null;
+            /** Line Paused */
+            line_paused: boolean;
+            /** Current Shift Id */
+            current_shift_id: string | null;
+            /** Oee */
+            oee: number | null;
+            /** Availability */
+            availability: number | null;
+            /** Performance */
+            performance: number | null;
+            /** Quality */
+            quality: number | null;
+            /** Scrap Rate */
+            scrap_rate: number | null;
+            /** Produced */
+            produced: number;
+            active_order: components["schemas"]["OrderOut"] | null;
+            /** Active Lots */
+            active_lots: components["schemas"]["ActiveLotOut"][];
+            /** Downtime Events */
+            downtime_events: components["schemas"]["DowntimeEventOut"][];
+            /** History */
+            history: components["schemas"]["StationHistoryRowOut"][];
+        };
+        /** StationHistoryRowOut */
+        StationHistoryRowOut: {
+            /** Shift Id */
+            shift_id: string;
+            /** Day */
+            day: number;
+            /**
+             * Shift
+             * @enum {string}
+             */
+            shift: "T1" | "T2" | "T3";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "alert" | "stopped" | "idle";
+            /** Downtime Min */
+            downtime_min: number;
+            /** Scrap Rate */
+            scrap_rate: number;
+            /** Symptom */
+            symptom: string | null;
+        };
         /** StationOut */
         StationOut: {
             /** Station Id */
@@ -369,6 +876,11 @@ export interface components {
              * @description null before the first shift
              */
             status: ("ok" | "alert" | "stopped" | "idle") | null;
+            /**
+             * Live Status
+             * @description Live status during the most recent 15-minute tick; null before tick 1
+             */
+            live_status: ("running" | "stopped" | "setup" | "paused" | "starved" | "maintenance" | "idle") | null;
             /** Downtime Min */
             downtime_min: number;
             /**
@@ -376,6 +888,14 @@ export interface components {
              * @description Main symptom when the status is alert or stopped
              */
             symptom: string | null;
+        };
+        /** TickAdvance */
+        TickAdvance: {
+            /**
+             * Steps
+             * @default 1
+             */
+            steps: number;
         };
         /** ToolCallOut */
         ToolCallOut: {
@@ -549,6 +1069,68 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    advance_ticks_api_games__game_id__ticks_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["TickAdvance"] | null;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
             /** @description Service Unavailable */
@@ -826,6 +1408,770 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    post_lot_api_games__game_id__lots_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LotCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LotOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    post_segregate_lot_api_games__game_id__lots__lot_id__segregate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+                lot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LotOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    put_line_lot_api_games__game_id__lines__line_id__lots__material__put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+                line_id: string;
+                material: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LineLotAllocationIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LineLotAllocationOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    patch_settings_api_games__game_id__settings_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    patch_line_api_games__game_id__lines__line_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+                line_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LinePauseUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    put_reorder_orders_api_games__game_id__lines__line_id__orders_reorder_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+                line_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderReorder"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrderOut"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    post_maintenance_api_games__game_id__stations__station_id__maintenance_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+                station_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MaintenanceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    patch_downtime_api_games__game_id__downtime__event_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+                event_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DowntimeClassifyIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DowntimeEventOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    get_station_detail_api_games__game_id__stations__station_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+                station_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StationDetailOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    get_lot_trace_api_games__game_id__lots__lot_id__trace_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+                lot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LotTraceOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    get_skus_api_games__game_id__skus_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkuOut"][];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    post_sku_api_games__game_id__skus_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkuCreate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkuOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    patch_sku_api_games__game_id__skus__sku_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+                sku_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SkuUpdate"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SkuOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Conflict */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Unprocessable Content */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
                 };
             };
             /** @description Service Unavailable */

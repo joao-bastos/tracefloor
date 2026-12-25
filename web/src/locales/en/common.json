@@ -11,9 +11,18 @@
     "shifts_one": "{{count}} shift",
     "shifts_other": "{{count}} shifts",
     "difficulty": "Difficulty {{value}} of 5",
-    "loading": "Loading levels…"
+    "loading": "Loading levels…",
+    "sandbox": {
+      "title": "24h Sandbox Mode",
+      "description": "Continuous operation with no shift limit, random stops and scrap by seed, and automatic shift rollover (T1, T2, T3).",
+      "seed": "Seed (optional)",
+      "seedPlaceholder": "42",
+      "start": "Start sandbox",
+      "starting": "Starting…"
+    }
   },
   "level": {
+    "sandbox": "24h Sandbox",
     "film_lot_defect": "Defective film lot",
     "changeover_micro_stops": "Micro-stops after changeover",
     "dough_moisture": "Dough out of moisture spec",
@@ -22,15 +31,28 @@
   },
   "plant": {
     "clock": "Day {{day}} · Shift {{shift}}",
+    "clockTime": "{{time}} · {{elapsed}} / 480 min",
     "progress": "{{done}} of {{total}} shifts run",
+    "sandboxProgress": "Continuous 24h · {{done}} shifts completed",
     "runShift": "Run shift",
+    "finishShift": "Finish shift",
     "running": "Running shift…",
+    "play": "Play",
+    "pause": "Pause",
+    "speed": "Playback speed",
+    "speed1x": "1x",
+    "speed5x": "5x",
+    "step15m": "+15m",
+    "step1h": "+1h",
+    "autoPaused": "Auto-play paused after 24 simulated hours (96 ticks). Press Play to continue.",
     "shiftDone": "Shift {{shift}} of day {{day}} finished.",
     "complete": "Level complete",
     "completeHint": "There are no shifts left to run.",
     "allLevels": "All levels",
     "loading": "Loading the factory…",
-    "line": "Line {{number}}"
+    "line": "Line {{number}}",
+    "pauseLine": "Pause line",
+    "resumeLine": "Resume line"
   },
   "station": {
     "kind": {
@@ -44,6 +66,15 @@
       "stopped": "STOPPED",
       "idle": "No order",
       "notStarted": "Not started"
+    },
+    "live": {
+      "running": "Running",
+      "stopped": "Stopped now",
+      "setup": "Setup",
+      "paused": "Paused",
+      "starved": "No material",
+      "maintenance": "Maintenance",
+      "idle": "Idle"
     },
     "downtime": "{{minutes}} min down"
   },
@@ -68,7 +99,11 @@
     "high_scrap": "High scrap",
     "feed_gap": "Feed gap",
     "film_splice": "Film splice",
-    "case_misfeed": "Case misfeed"
+    "case_misfeed": "Case misfeed",
+    "material_shortage": "Material shortage",
+    "changeover_setup": "Changeover setup",
+    "operator_pause": "Operator pause",
+    "planned_maintenance": "Planned maintenance"
   },
   "error": {
     "tryAgain": "Try again",
@@ -84,11 +119,28 @@
       "level_not_found": "This level does not exist.",
       "level_not_available": "This level is still locked.",
       "invalid_request": "The server did not accept this request.",
+      "invalid_steps": "Steps must be a whole number between 1 and 32.",
+      "invalid_sku": "Check SKU ID (SKU-XXXX), name, ideal rate (10–500) and setup (0–120 min).",
+      "invalid_bom": "Provide positive quantities for all 4 materials (whole rolls for Film).",
+      "sku_already_exists": "A SKU with this ID already exists in this game.",
       "sku_not_found": "This SKU does not exist.",
       "line_not_found": "This line does not exist.",
       "invalid_quantity": "Enter a whole number of packs above 0.",
       "order_not_found": "This order does not exist.",
       "order_not_cancellable": "Only a planned order made in the PCP can be cancelled.",
+      "order_not_reorderable": "Only planned orders created by the player can be reordered.",
+      "invalid_reorder": "Invalid order sequence for this line.",
+      "invalid_material": "Choose Dough, Filling, Film or Box.",
+      "lot_not_found": "This material lot does not exist.",
+      "lot_not_segregable": "Only released or in-use lots can be segregated.",
+      "lot_not_available": "This lot is not available for allocation.",
+      "material_mismatch": "This lot does not match the selected material.",
+      "station_not_found": "This station does not exist.",
+      "invalid_duration": "Choose 15, 30, 45 or 60 minutes.",
+      "maintenance_already_active": "Another station on this line already has maintenance scheduled.",
+      "downtime_not_found": "This downtime event does not exist.",
+      "invalid_reason": "Choose a valid downtime reason.",
+      "invalid_note": "Note must be 200 characters or fewer.",
       "unknown": "Something went wrong."
     }
   },
@@ -120,7 +172,10 @@
       "amount": "{{produced}} / {{quantity}}",
       "cancel": "Cancel",
       "cancelOrder": "Cancel {{order}}",
-      "cancelled": "{{order}} cancelled."
+      "cancelled": "{{order}} cancelled.",
+      "moveUp": "Move {{order}} up",
+      "moveDown": "Move {{order}} down",
+      "reordered": "Queue updated for {{line}}."
     },
     "orderStatus": {
       "planned": "Planned",
@@ -135,12 +190,32 @@
       "material": "Material",
       "status": "Status",
       "remaining": "Remaining",
-      "amount": "{{remaining}} of {{quantity}} {{unit}}"
+      "actions": "Actions",
+      "amount": "{{remaining}} of {{quantity}} {{unit}}",
+      "receive": "Receive lot",
+      "receiveQuantity": "Quantity (optional)",
+      "defaultQuantity": "Default",
+      "receiveSubmit": "Confirm receipt",
+      "received": "{{lot}} received.",
+      "autoReplenishEnabled": "Auto-replenish: On",
+      "autoReplenishDisabled": "Auto-replenish: Off",
+      "autoReplenishOn": "Auto-replenish turned on.",
+      "autoReplenishOff": "Auto-replenish turned off.",
+      "allocationsTitle": "Line lot allocations (overrides FIFO)",
+      "allocateLabel": "Allocated {{material}} lot for {{line}}",
+      "fifoAuto": "FIFO (auto)",
+      "allocatedMsg": "{{lot}} allocated to {{line}}.",
+      "fifoMsg": "{{material}} on {{line}} set back to FIFO.",
+      "segregate": "Segregate",
+      "segregateLot": "Segregate {{lot}}",
+      "confirmSegregate": "Confirm segregate",
+      "segregatedMsg": "{{lot}} segregated."
     },
     "lotStatus": {
       "released": "Released",
       "in_use": "In use",
-      "consumed": "Consumed"
+      "consumed": "Consumed",
+      "segregated": "Segregated"
     },
     "material": {
       "DOUGH": "Dough",
@@ -152,6 +227,96 @@
       "kg": "kg",
       "roll": "rolls",
       "unit": "units"
+    },
+    "recipes": {
+      "title": "Products & Recipes",
+      "hint": "Each SKU defines its BOM, ideal production rate and changeover setup time. Changes apply to future ticks.",
+      "origin": { "builtin": "Built-in", "player": "Custom" },
+      "summary": "Ideal rate: {{rate}} packs/min · Setup: {{setup}} min",
+      "bomItem": "{{material}}: {{quantity}} {{unit}}",
+      "edit": "Edit",
+      "editRecipe": "Edit {{name}}",
+      "editing": "Editing recipe",
+      "save": "Save recipe",
+      "cancel": "Cancel",
+      "createTitle": "New product",
+      "code": "Product code",
+      "codePlaceholder": "SKU-LEMON",
+      "name": "Product name",
+      "rate": "Ideal rate (packs/min)",
+      "setup": "Setup (min)",
+      "createSubmit": "Create product",
+      "created": "{{sku}} created.",
+      "updated": "{{sku}} updated.",
+      "bomLabel": {
+        "DOUGH": "Dough (kg/pack)",
+        "FILL": "Filling (kg/pack)",
+        "FILM": "Film (rolls/shift)",
+        "BOX": "Box (unit/pack)"
+      }
     }
+  },
+  "reason": {
+    "mechanical_failure": "Mechanical failure",
+    "material_defect": "Material defect",
+    "changeover_setup": "Changeover setup",
+    "electrical_fault": "Electrical fault",
+    "sensor_drift": "Sensor drift",
+    "operator_pause": "Operator pause",
+    "material_shortage": "Material shortage",
+    "planned_maintenance": "Planned maintenance",
+    "other": "Other"
+  },
+  "stationDetail": {
+    "loading": "Loading station details…",
+    "notFoundTitle": "Station not found",
+    "backToFactory": "Back to factory",
+    "currentShift": "Current shift: {{shift}}",
+    "maintenanceRemaining": "Maintenance: {{minutes}} min left",
+    "tunedUntil": "Tuned until shift {{shift}}",
+    "metricsTitle": "Line {{line}} metrics (current shift)",
+    "orderAndLots": "Active order & material lots",
+    "noActiveOrder": "No active order on this line.",
+    "activeLots": "Active material lots",
+    "maintenanceTitle": "Schedule maintenance",
+    "maintenanceHint": "Schedules planned maintenance on this station and reduces random stops for the next 2 shifts.",
+    "duration": "Duration",
+    "durationOption": "{{minutes}} min",
+    "scheduleMaintenance": "Schedule maintenance",
+    "maintenanceScheduled": "Scheduled {{minutes}} min maintenance on {{station}}.",
+    "linePausedMsg": "{{line}} paused.",
+    "lineResumedMsg": "{{line}} resumed.",
+    "downtimeTitle": "Shift downtime & operator classification",
+    "noShiftsYet": "No shifts recorded yet.",
+    "noDowntime": "No downtime events in this shift.",
+    "downtimeClass": {
+      "planned": "Planned",
+      "unplanned": "Unplanned"
+    },
+    "eventWindow": "Min {{start}} · {{minutes}} min",
+    "classifiedAs": "Classified as:",
+    "reasonLabel": "Operator reason",
+    "reasonFor": "Operator reason for {{event}}",
+    "noteLabel": "Note (optional)",
+    "notePlaceholder": "Observation (max 200 chars)",
+    "saveClassification": "Save classification",
+    "classifiedMsg": "{{event}} classified.",
+    "historyTitle": "Recent shift history (last 10 shifts)",
+    "downtimeCol": "Downtime"
+  },
+  "lotTrace": {
+    "loading": "Loading lot trace…",
+    "notFoundTitle": "Lot not found",
+    "backToPcp": "Back to PCP",
+    "title": "{{material}} lot genealogy",
+    "segregateLot": "Segregate lot",
+    "notConsumedYet": "This lot has not been consumed yet.",
+    "consumptionsTitle": "Consumptions (orders & shifts)",
+    "order": "Order",
+    "consumed": "Consumed",
+    "downtimeTitle": "Related downtime events",
+    "noDowntime": "No downtime events recorded in the shifts where this lot was used.",
+    "incidentsTitle": "Related incidents",
+    "noIncidents": "No incidents recorded in the shifts where this lot was used."
   }
 }
