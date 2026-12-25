@@ -18,7 +18,7 @@ plano fica no plano de estudos, não aqui.
 | 5 | [Transação, trava e foto consistente](#5-transação-trava-e-foto-consistente) | `sim/store.py` | AD-013 |
 | 6 | [Contrato tipado e tipos gerados](#6-contrato-tipado-e-tipos-gerados) | `api/models.py`, `web/src/api/schema.ts` | AD-004, AD-010 |
 | 7 | [Códigos estáveis, tradução na tela](#7-códigos-estáveis-tradução-na-tela) | `api/errors.py`, `web/src/locales/` | AD-002, AD-003 |
-| 8 | [Harness do agente de código](#8-harness-do-agente-de-código) | `AGENTS.md`, `.claude/`, `Makefile`, CI | AD-015, AD-017, AD-018 |
+| 8 | [Harness do agente de código](#8-harness-do-agente-de-código) | `AGENTS.md`, `.agents/`, `.claude/`, `Makefile`, CI | AD-015, AD-017, AD-018, AD-025 |
 | 9 | [Porta do modelo e adaptadores](#9-porta-do-modelo-e-adaptadores) | `ai/llm/` | AD-001 |
 | 10 | [O laço do agente e o uso de ferramentas](#10-o-laço-do-agente-e-o-uso-de-ferramentas) | `ai/triage.py`, `ai/tools.py` | plano da IA, critérios 8, 10 e 11 |
 | 11 | [Saída estruturada como contrato](#11-saída-estruturada-como-contrato) | `ai/dossier.py` | AD-004 |
@@ -193,13 +193,15 @@ Em resumo:
   para e pergunta (AD-015).
 - `make check` (segundos, sem banco) e `make verify` (tudo, com banco e navegador) são as únicas
   checagens, no [Makefile](../Makefile).
-- Um hook em `.claude/settings.json` roda `make check` quando o agente tenta terminar e o impede
-  enquanto está vermelho (AD-017).
+- Hooks em [.agents/hooks.json](../.agents/hooks.json) (Antigravity) e `.claude/settings.json`
+  (Claude Code) rodam `make check` quando o agente tenta terminar e barram comandos perigosos ou
+  merges sem CI verde e revisão registrada (AD-017, AD-025).
 - O CI roda `make verify` em todo pull request contra um `postgres:17` limpo
-  ([.github/workflows/ci.yml](../.github/workflows/ci.yml), AD-018). Ele avisa, não bloqueia.
+  ([.github/workflows/ci.yml](../.github/workflows/ci.yml), AD-018).
 
-**Prova.** Um pull request com teste quebrado fica vermelho no CI; o hook não deixa o agente encerrar
-com o `make check` falhando.
+**Prova.** [tests/test_harness.py](../tests/test_harness.py) tenta quebrar cada trava de propósito
+(force-push, push na `main`, comando de nuvem, merge com árvore suja, CI vermelho/pendente ou sem
+revisão) e confere que o portão bloqueia tudo e só libera quando tudo está verde.
 
 **Por que importa para a IA.** É a mesma ideia que o agente de triagem vai precisar: ferramentas
 limitadas, checagens automáticas da saída e um ponto onde ele para e chama uma pessoa.

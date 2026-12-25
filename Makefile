@@ -20,7 +20,7 @@ setup:
 check: decisions
 	uv run ruff check .
 	uv run ruff format --check .
-	uv run pytest -q tests/test_rules.py tests/test_ai_rules.py
+	uv run pytest -q tests/test_rules.py tests/test_ai_rules.py tests/test_harness.py
 	$(NPM) run lint
 	$(NPM) run build
 	$(NPM) test
