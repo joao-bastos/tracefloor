@@ -216,7 +216,9 @@ def _insert_level(conn: Connection, game_id: str, level: Level, seed: int) -> No
             for position, (code, kind) in enumerate(STATIONS, start=1)
         ],
     )
-    insert(conn, "mes.skus", [game | {"sku_id": sku_id} for sku_id in SKUS])
+    from sim.recipes import seed_builtin_skus
+
+    seed_builtin_skus(conn, game_id)
 
     positions = dict.fromkeys(LINES, 0)
     orders = []

@@ -3,8 +3,9 @@ import { LoaderCircle, Plus } from 'lucide-react'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useParams } from 'react-router'
-import { api, ApiError, type Game, type Lot, type Order } from '../api/client'
+import { api, ApiError, type Game, type Lot, type Order, type Sku } from '../api/client'
 import { ErrorBanner } from '../components/ErrorBanner'
+import { RecipesSection } from '../components/RecipesSection'
 import { amount, integer, NO_VALUE } from '../lib/format'
 import { queueOf } from '../lib/queue'
 import { NotFound } from './NotFound'
@@ -30,7 +31,8 @@ export function Pcp() {
   const game = useQuery({ queryKey: ['game', gameId], queryFn: () => api.game(gameId) })
   const orders = useQuery({ queryKey: ['orders', gameId], queryFn: () => api.orders(gameId) })
   const lots = useQuery({ queryKey: ['lots', gameId], queryFn: () => api.lots(gameId) })
-  const queries = [game, orders, lots]
+  const skus = useQuery({ queryKey: ['skus', gameId], queryFn: () => api.skus(gameId) })
+  const queries = [game, orders, lots, skus]
 
   if (queries.some((query) => query.error instanceof ApiError && query.error.code === 'game_not_found')) {
     return <NotFound title={t('error.gameNotFoundTitle')} text={t('error.code.game_not_found')} />
@@ -38,7 +40,7 @@ export function Pcp() {
   const error = queries.find((query) => query.error)?.error
   // A change may have been made even when its answer was lost: show what the server holds now.
   const reload = () => {
-    for (const key of ['game', 'orders', 'lots']) {
+    for (const key of ['game', 'orders', 'lots', 'skus']) {
       void queryClient.invalidateQueries({ queryKey: [key, gameId] })
     }
   }
@@ -58,15 +60,27 @@ export function Pcp() {
         <p role="status">{t('pcp.loading')}</p>
       )}
       {error && <ErrorBanner error={error} onRetry={reload} />}
-      {game.data && orders.data && lots.data && (
-        <Planning game={game.data} orders={orders.data} lots={lots.data} onRetry={reload} />
+      {game.data && orders.data && lots.data && skus.data && (
+        <Planning
+          game={game.data}
+          orders={orders.data}
+          lots={lots.data}
+          skus={skus.data}
+          onRetry={reload}
+        />
       )}
     </main>
   )
 }
 
-function Planning(props: { game: Game; orders: Order[]; lots: Lot[]; onRetry: () => void }) {
-  const { game, orders, lots, onRetry } = props
+function Planning(props: {
+  game: Game
+  orders: Order[]
+  lots: Lot[]
+  skus: Sku[]
+  onRetry: () => void
+}) {
+  const { game, orders, lots, skus, onRetry } = props
   const { t } = useTranslation()
   const queryClient = useQueryClient()
   const [announcement, setAnnouncement] = useState('')
@@ -129,6 +143,13 @@ function Planning(props: { game: Game; orders: Order[]; lots: Lot[]; onRetry: ()
         </div>
       </div>
       <Lots lots={lots} />
+      <RecipesSection
+        gameId={game.game_id}
+        finished={game.status === 'finished'}
+        skus={skus}
+        onAnnounce={setAnnouncement}
+        onRetry={onRetry}
+      />
     </>
   )
 }

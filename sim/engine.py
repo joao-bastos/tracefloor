@@ -1,8 +1,7 @@
 """The continuous 15-minute tick engine: runs ticks and shifts and records them in the MES tables.
 
 Same level, seed, tick/shift sequence and actions always give the exact same MES tables (AD-026).
-State for the active shift is buffered in memory across the ticks of one call and flushed cleanly
-at shift/batch end so both 1-tick calls and 32-tick shifts stay fast and bit-for-bit identical.
+Recipes (ideal_rate_ppm, setup_minutes, BOM) are read from Postgres (AD-027).
 """
 
 import hashlib
@@ -13,6 +12,7 @@ from decimal import Decimal
 from typing import LiteralString
 
 from sim.levels import PLAYABLE_LEVELS, Level
+from sim.recipes import load_recipes
 from sim.rules import (
     SHIFT_MINUTES,
     SHIFT_NAMES,
@@ -26,10 +26,6 @@ from sim.rules import (
 )
 from sim.store import Connection, GameFinished, GameStore, Row, insert, read_state
 
-PACKS_PER_MINUTE = 100
-
-# Material used by one pack (S2 moves this to mes.sku_bom). Film is used by the roll per shift.
-USE_PER_PACK = {"DOUGH": 0.06, "FILL": 0.03, "BOX": 1 / 24}
 DEFAULT_LOT_SPEC: dict[str, tuple[Decimal, str]] = {
     "DOUGH": (Decimal("6000"), "kg"),
     "FILL": (Decimal("3000"), "kg"),
@@ -38,6 +34,7 @@ DEFAULT_LOT_SPEC: dict[str, tuple[Decimal, str]] = {
 }
 
 JAM_SEAL = "jam_seal"
+CHANGEOVER_SETUP = "changeover_setup"
 MATERIAL_SHORTAGE = "material_shortage"
 MINOR_SYMPTOM = {"FORM": "feed_gap", "FLOW": "film_splice", "INSP": "case_misfeed"}
 STATION_CODES = ("FORM", "FLOW", "INSP")
@@ -150,6 +147,14 @@ def _advance_ticks(conn: Connection, game: Row, steps: int) -> None:
         remaining -= batch
 
 
+def _bom_per_pack(recipe: Row) -> dict[str, float]:
+    return {
+        item["material"]: float(item["quantity"])
+        for item in recipe["bom"]
+        if item["basis"] == "per_pack"
+    }
+
+
 class _Shift:
     """One shift of one game, advanced 15 minutes at a time. Every row carries the game_id."""
 
@@ -166,7 +171,7 @@ class _Shift:
         self.seed = game["seed"]
         self.auto_replenish = bool(game["auto_replenish"])
 
-        # Buffered shift state (loaded once per batch, flushed once at batch/shift end).
+        self.recipes: dict[str, Row] = {}
         self.lines: dict[str, Row] = {}
         self.queues: dict[str, list[Row]] = {}
         self.dirty_orders: dict[str, Row] = {}
@@ -237,6 +242,7 @@ class _Shift:
             )
 
     def load_state(self) -> None:
+        self.recipes = load_recipes(self.conn, self.game_id)
         for row in self._all("SELECT * FROM mes.lines WHERE game_id = %s ORDER BY line_id"):
             self.lines[row["line_id"]] = dict(row)
             self.queues[row["line_id"]] = []
@@ -294,7 +300,6 @@ class _Shift:
             self._run_line_tick(line_id, tick_index)
 
     def flush(self, *, new_elapsed: int, completed: bool) -> None:
-        # 1. New lots and updated lots.
         if self.new_lots:
             insert(self.conn, "mes.material_lots", self.new_lots)
         for lot in self.lots:
@@ -305,7 +310,6 @@ class _Shift:
                     (lot["remaining"], lot["status"], self.game_id, lot["lot_id"]),
                 )
 
-        # 2. Updated orders.
         for order in self.dirty_orders.values():
             self.conn.execute(
                 """UPDATE mes.production_orders SET produced = %s, status = %s
@@ -313,7 +317,6 @@ class _Shift:
                 (order["produced"], order["status"], self.game_id, order["order_id"]),
             )
 
-        # 3. Downtime events (new + extended).
         if self.new_events:
             self._insert("mes.downtime_events", self.new_events)
         for event_id, minutes in self.updated_events.items():
@@ -323,7 +326,6 @@ class _Shift:
                 (minutes, self.game_id, event_id),
             )
 
-        # 4. Pack material consumption (new + aggregated updates).
         if self.new_consumptions:
             self._insert("mes.material_consumption", self.new_consumptions)
         for key in self.dirty_consumptions:
@@ -334,11 +336,9 @@ class _Shift:
                 (row["quantity"], self.game_id, row["number"]),
             )
 
-        # 5. Rebalance mounted FILM rolls proportionally across orders produced under each roll.
         for line_id, film_lot_id in sorted(self.film_rebalance_targets):
             self._rebalance_film_consumption(line_id, film_lot_id)
 
-        # 6. Line state, shift_metrics and station_metrics.
         for line_id, line in self.lines.items():
             self.conn.execute(
                 """UPDATE mes.lines
@@ -348,7 +348,10 @@ class _Shift:
                           active_stop_symptom = %s,
                           active_stop_remaining_min = %s,
                           mounted_film_lot_id = %s,
-                          mounted_film_shift_id = %s
+                          mounted_film_shift_id = %s,
+                          last_sku_id = %s,
+                          setup_remaining_min = %s,
+                          setup_target_sku_id = %s
                     WHERE game_id = %s AND line_id = %s""",
                 (
                     line["active_stop_station_id"],
@@ -358,6 +361,9 @@ class _Shift:
                     line["active_stop_remaining_min"],
                     line["mounted_film_lot_id"],
                     line["mounted_film_shift_id"],
+                    line["last_sku_id"],
+                    line["setup_remaining_min"],
+                    line["setup_target_sku_id"],
                     self.game_id,
                     line_id,
                 ),
@@ -406,7 +412,6 @@ class _Shift:
                 ),
             )
 
-        # 7. Shift progress.
         self.conn.execute(
             """UPDATE mes.shifts SET elapsed_minutes = %s, status = %s
                WHERE game_id = %s AND shift_id = %s""",
@@ -455,6 +460,7 @@ class _Shift:
                 line_id,
                 tick_scrap=dict.fromkeys(STATION_CODES, 0),
                 tick_unplanned_stations=set(),
+                in_setup=False,
                 starved=False,
                 has_order_in_tick=False,
             )
@@ -472,6 +478,7 @@ class _Shift:
                 line_id,
                 planned_delta=float(TICK_MINUTES),
                 run_delta=0.0,
+                ideal_delta=0.0,
                 total_delta=0,
                 good_delta=0,
             )
@@ -479,6 +486,7 @@ class _Shift:
                 line_id,
                 tick_scrap=dict.fromkeys(STATION_CODES, 0),
                 tick_unplanned_stations={f"{line_id}-FORM"},
+                in_setup=False,
                 starved=True,
                 has_order_in_tick=True,
             )
@@ -497,11 +505,18 @@ class _Shift:
             film_is_bad=film_is_bad,
             is_sandbox=self.level.mode == "sandbox",
         )
-        packs_per_minute = PACKS_PER_MINUTE * draw.speed
-        cursor = tick_start
+
+        cursor: float = float(tick_start)
+        last_ev_end = tick_start
         unplanned_stations: set[str] = set()
         unplanned_minutes_in_tick = 0
+        in_setup = False
         starved = False
+        tick_scrap = dict.fromkeys(STATION_CODES, 0)
+        tick_run_time = 0.0
+        tick_ideal_run = 0.0
+        tick_total = 0
+        tick_good = 0
 
         # 1. Continue any active stop persisted from a previous tick.
         active_rem = int(line["active_stop_remaining_min"] or 0)
@@ -510,15 +525,17 @@ class _Shift:
         active_class = line["active_stop_class"] or "unplanned"
         active_symptom = line["active_stop_symptom"]
         if active_rem > 0 and active_station and active_symptom:
-            take = min(active_rem, tick_end - cursor)
+            start_min = int(cursor)
+            take = min(active_rem, tick_end - start_min)
             if active_event_id:
                 self._extend_stop(active_event_id, take)
             else:
                 active_event_id = self._record_new_stop(
-                    active_station, active_class, active_symptom, cursor, take
+                    active_station, active_class, active_symptom, start_min, take
                 )
             active_rem -= take
-            cursor += take
+            cursor = float(start_min + take)
+            last_ev_end = start_min + take
             if active_class == "unplanned":
                 unplanned_minutes_in_tick += take
                 unplanned_stations.add(active_station)
@@ -529,107 +546,189 @@ class _Shift:
                     line, active_station, active_event_id, active_class, active_symptom, active_rem
                 )
 
-        # 2. Run scheduled stops in [cursor, tick_end) keeping cursor strictly monotonic.
-        wanted = sum(order["quantity"] - order["produced"] for order in queue)
-        remaining_window = tick_end - cursor
-        tick_stops = list(draw.stops) if active_rem == 0 and remaining_window > 0 else []
-
-        run_minutes_available = 0.0
-        if tick_stops:
-            est_scrap_ratio = sum(draw.scrap_rates.values())
-            est_needed_run = wanted / max(1.0, packs_per_minute * (1.0 - est_scrap_ratio))
-            for stop in tick_stops:
-                if cursor >= tick_end or run_minutes_available >= est_needed_run:
-                    break
-                stop_at = max(cursor, tick_start + stop.offset_in_tick)
-                if stop_at >= tick_end:
-                    break
-                pre_run = stop_at - cursor
-                if run_minutes_available + pre_run >= est_needed_run:
-                    run_minutes_available = est_needed_run
-                    cursor = tick_end
-                    break
-                run_minutes_available += pre_run
-                cursor = stop_at
-
-                take = min(stop.minutes, tick_end - cursor)
-                station_id = f"{line_id}-{stop.station_code}"
-                event_id = self._record_new_stop(
-                    station_id, "unplanned", stop.symptom, cursor, take
+        # 2. Continue any active setup persisted from a previous tick.
+        if cursor < tick_end and int(line["setup_remaining_min"] or 0) > 0:
+            start_min = max(last_ev_end, math.ceil(cursor))
+            if start_min < tick_end:
+                take = min(int(line["setup_remaining_min"]), tick_end - start_min)
+                self._record_new_stop(
+                    f"{line_id}-FORM", "planned", CHANGEOVER_SETUP, start_min, take
                 )
-                unplanned_minutes_in_tick += take
-                unplanned_stations.add(station_id)
-                cursor += take
-                if stop.minutes > take:
-                    self._set_active_stop(
-                        line,
-                        station_id,
-                        event_id,
-                        "unplanned",
-                        stop.symptom,
-                        stop.minutes - take,
-                    )
-                    break
-            if cursor < tick_end and int(line["active_stop_remaining_min"] or 0) == 0:
-                run_minutes_available += tick_end - cursor
-        else:
-            run_minutes_available = float(remaining_window)
+                in_setup = True
+                line["setup_remaining_min"] -= take
+                cursor = float(start_min + take)
+                last_ev_end = start_min + take
+                if line["setup_remaining_min"] == 0:
+                    line["last_sku_id"] = line["setup_target_sku_id"]
+                    line["setup_target_sku_id"] = None
 
-        # 3. Produce packs during run_minutes_available, bounded by queue demand and stock.
-        total = math.floor(run_minutes_available * packs_per_minute)
-        scrap_by_code = _scrap_by_code(total, draw.scrap_rates)
-        good = max(0, total - sum(scrap_by_code.values()))
-        if good > wanted:
-            good = wanted
-            scrap_by_code = _scrap_by_code(good, draw.scrap_rates)
-            total = good + sum(scrap_by_code.values())
+        # 3. Walk remaining tick continuously across order transitions, setup, and stops.
+        pending_stops = list(draw.stops) if int(line["active_stop_remaining_min"] or 0) == 0 else []
+        stop_idx = 0
 
-        if total > 0:
-            max_total = self._max_producible_packs(total)
-            if max_total < total:
-                starved = True
-                actual_run = max_total / packs_per_minute if max_total > 0 else 0.0
-                shortage_min = max(1, round(run_minutes_available - actual_run))
-                shortage_start = max(tick_start, tick_end - shortage_min)
-                shortage_min = tick_end - shortage_start
-                if shortage_min > 0:
+        while cursor < tick_end - 1e-9 and queue:
+            if int(line["active_stop_remaining_min"] or 0) > 0:
+                break
+            if int(line["setup_remaining_min"] or 0) > 0:
+                break
+
+            order = queue[0]
+            sku_id = order["sku_id"]
+            recipe = self.recipes[sku_id]
+
+            # SKU changeover setup check (AD-027 / criterion 16).
+            if line["last_sku_id"] is None:
+                line["last_sku_id"] = sku_id
+            elif line["last_sku_id"] != sku_id:
+                setup_min = int(recipe["setup_minutes"])
+                if setup_min > 0:
+                    start_min = max(last_ev_end, math.ceil(cursor))
+                    line["setup_target_sku_id"] = sku_id
+                    if start_min >= tick_end:
+                        line["setup_remaining_min"] = setup_min
+                        break
+                    take = min(setup_min, tick_end - start_min)
                     self._record_new_stop(
-                        f"{line_id}-FORM",
-                        "unplanned",
-                        MATERIAL_SHORTAGE,
-                        shortage_start,
-                        shortage_min,
+                        f"{line_id}-FORM", "planned", CHANGEOVER_SETUP, start_min, take
                     )
-                    unplanned_minutes_in_tick += shortage_min
-                    unplanned_stations.add(f"{line_id}-FORM")
-                total = max_total
-                scrap_by_code = _scrap_by_code(total, draw.scrap_rates)
-                good = max(0, total - sum(scrap_by_code.values()))
+                    in_setup = True
+                    line["setup_remaining_min"] = setup_min - take
+                    cursor = float(start_min + take)
+                    last_ev_end = start_min + take
+                    if line["setup_remaining_min"] == 0:
+                        line["last_sku_id"] = sku_id
+                        line["setup_target_sku_id"] = None
+                    continue
+                line["last_sku_id"] = sku_id
+
+            # Determine next scheduled unplanned stop inside [cursor, tick_end).
+            next_stop: PlannedStop | None = None
+            while stop_idx < len(pending_stops):
+                candidate = pending_stops[stop_idx]
+                stop_at = max(last_ev_end, math.ceil(cursor), tick_start + candidate.offset_in_tick)
+                if stop_at < tick_end:
+                    next_stop = candidate
+                    break
+                stop_idx += 1
+
+            seg_end = float(tick_end)
+            if next_stop is not None:
+                stop_at = max(last_ev_end, math.ceil(cursor), tick_start + next_stop.offset_in_tick)
+                seg_end = min(float(tick_end), float(stop_at))
+
+            # Produce for this order during [cursor, seg_end).
+            seg_minutes = seg_end - cursor
+            if seg_minutes > 1e-9:
+                ideal_rate = float(recipe["ideal_rate_ppm"])
+                packs_per_minute = ideal_rate * draw.speed
+                bom = _bom_per_pack(recipe)
+                wanted = order["quantity"] - order["produced"]
+
+                total = math.floor(seg_minutes * packs_per_minute)
+                scrap = _scrap_by_code(total, draw.scrap_rates)
+                good = max(0, total - sum(scrap.values()))
                 if good > wanted:
                     good = wanted
-                    total = good + sum(scrap_by_code.values())
+                    scrap = _scrap_by_code(good, draw.scrap_rates)
+                    total = good + sum(scrap.values())
 
-        actual_run_time = total / packs_per_minute if total > 0 else 0.0
-        planned_delta = actual_run_time + unplanned_minutes_in_tick
+                if total > 0:
+                    max_total = self._max_producible_packs(total, bom)
+                    if max_total < total:
+                        starved = True
+                        total = max_total
+                        scrap = _scrap_by_code(total, draw.scrap_rates)
+                        good = max(0, total - sum(scrap.values()))
+                        if good > wanted:
+                            good = wanted
+                            total = good + sum(scrap.values())
 
-        if good > 0:
-            made = self._fill_orders(queue, good)
-            self._consume_pack_materials(line_id, made, total)
-            for order_id, _ in made:
-                self._ensure_film_consumption_row(line_id, order_id, film_lot_id)
-            self.film_rebalance_targets.add((line_id, film_lot_id))
+                run_used = total / packs_per_minute if total > 0 else 0.0
+                if good > 0:
+                    order["produced"] += good
+                    order["status"] = (
+                        "completed" if order["produced"] == order["quantity"] else "running"
+                    )
+                    self.dirty_orders[order["order_id"]] = order
+                    self._consume_order_materials(line_id, order["order_id"], total, bom)
+                    self._ensure_film_consumption_row(line_id, order["order_id"], film_lot_id)
+                    self.film_rebalance_targets.add((line_id, film_lot_id))
 
+                for code in STATION_CODES:
+                    tick_scrap[code] += scrap.get(code, 0)
+                tick_run_time += run_used
+                tick_ideal_run += total / ideal_rate
+                tick_total += total
+                tick_good += good
+
+                if starved:
+                    shortage_start = max(last_ev_end, math.ceil(cursor + run_used))
+                    shortage_min = tick_end - shortage_start
+                    if shortage_min <= 0 and last_ev_end < tick_end:
+                        shortage_start = tick_end - 1
+                        shortage_min = 1
+                    if shortage_min > 0:
+                        self._record_new_stop(
+                            f"{line_id}-FORM",
+                            "unplanned",
+                            MATERIAL_SHORTAGE,
+                            shortage_start,
+                            shortage_min,
+                        )
+                        unplanned_minutes_in_tick += shortage_min
+                        unplanned_stations.add(f"{line_id}-FORM")
+                        last_ev_end = shortage_start + shortage_min
+                    cursor = float(tick_end)
+                    break
+
+                if order["status"] == "completed":
+                    queue.pop(0)
+                    cursor = min(seg_end, cursor + run_used)
+                    continue
+                cursor = seg_end
+
+            # Fire the scheduled stop at `cursor` if queue still has work.
+            if next_stop is not None and queue and cursor < tick_end:
+                stop_idx += 1
+                stop_start = max(last_ev_end, math.ceil(cursor))
+                if stop_start < tick_end:
+                    take = min(next_stop.minutes, tick_end - stop_start)
+                    station_id = f"{line_id}-{next_stop.station_code}"
+                    event_id = self._record_new_stop(
+                        station_id, "unplanned", next_stop.symptom, stop_start, take
+                    )
+                    unplanned_minutes_in_tick += take
+                    unplanned_stations.add(station_id)
+                    cursor = float(stop_start + take)
+                    last_ev_end = stop_start + take
+                    if next_stop.minutes > take:
+                        self._set_active_stop(
+                            line,
+                            station_id,
+                            event_id,
+                            "unplanned",
+                            next_stop.symptom,
+                            next_stop.minutes - take,
+                        )
+                        break
+            elif next_stop is None:
+                break
+
+        self.queues[line_id] = queue
+        planned_delta = tick_run_time + unplanned_minutes_in_tick
         self._accumulate_line_metrics(
             line_id,
             planned_delta=planned_delta,
-            run_delta=actual_run_time,
-            total_delta=total,
-            good_delta=good,
+            run_delta=tick_run_time,
+            ideal_delta=tick_ideal_run,
+            total_delta=tick_total,
+            good_delta=tick_good,
         )
         self._update_station_metrics_for_line(
             line_id,
-            tick_scrap=scrap_by_code,
+            tick_scrap=tick_scrap,
             tick_unplanned_stations=unplanned_stations,
+            in_setup=in_setup,
             starved=starved,
             has_order_in_tick=True,
         )
@@ -687,13 +786,14 @@ class _Shift:
         *,
         planned_delta: float,
         run_delta: float,
+        ideal_delta: float,
         total_delta: int,
         good_delta: int,
     ) -> None:
         m = self.line_metrics[line_id]
         m["planned_time"] = round(m["planned_time"] + planned_delta, 4)
         m["run_time"] = round(m["run_time"] + run_delta, 4)
-        m["ideal_run_time"] = m["ideal_run_time"] + (total_delta / PACKS_PER_MINUTE)
+        m["ideal_run_time"] = round(m["ideal_run_time"] + ideal_delta, 6)
         m["total_count"] += total_delta
         m["good_count"] += good_delta
         oee = calculate_oee_from_ideal(
@@ -715,6 +815,7 @@ class _Shift:
         *,
         tick_scrap: dict[str, int],
         tick_unplanned_stations: set[str],
+        in_setup: bool,
         starved: bool,
         has_order_in_tick: bool,
     ) -> None:
@@ -733,36 +834,23 @@ class _Shift:
                 for e in self.downtime_events
                 if e["station_id"] == station_id
             ]
-            sm["downtime_min"] = sum(e.minutes for e in events)
+            sm["downtime_min"] = sum(e.minutes for e in events if e.downtime_class == "unplanned")
             sm["status"] = station_status(events, sm["scrap_rate"], has_order=line_had_work)
             sm["symptom"] = (
                 dominant_symptom(events) if sm["status"] in ("alert", "stopped") else None
             )
             sm["live_status"] = station_live_status(
                 has_order=has_order_in_tick,
+                in_setup=in_setup and code == "FORM",
                 starved=starved and code == "FORM",
                 unplanned_stop_in_tick=station_id in tick_unplanned_stations,
             )
-
-    def _fill_orders(self, queue: list[Row], good: int) -> list[tuple[str, int]]:
-        made = []
-        for order in queue:
-            if good == 0:
-                break
-            packs = min(good, order["quantity"] - order["produced"])
-            order["produced"] += packs
-            order["status"] = "completed" if order["produced"] == order["quantity"] else "running"
-            self.dirty_orders[order["order_id"]] = order
-            made.append((order["order_id"], packs))
-            good -= packs
-        return made
 
     def _mount_film(self, line_id: str) -> str | None:
         lot = self._next_lot("FILM", min_qty=Decimal("1"))
         if lot is None:
             return None
         lot["remaining"] -= Decimal("1")
-        # Stays 'in_use' while mounted on any line even when remaining == 0 (AD-028).
         lot["status"] = "in_use"
         self.dirty_lots.add(lot["lot_id"])
         line = self.lines[line_id]
@@ -786,7 +874,6 @@ class _Shift:
         )
 
     def _ensure_film_consumption_row(self, line_id: str, order_id: str, film_lot_id: str) -> None:
-        """Reserve the film consumption row's `number` in deterministic tick order."""
         key = (line_id, order_id, film_lot_id)
         if key not in self.consumptions:
             row = {
@@ -855,11 +942,11 @@ class _Shift:
         if inserts:
             self._insert("mes.material_consumption", inserts)
 
-    def _max_producible_packs(self, desired_total: int) -> int:
+    def _max_producible_packs(self, desired_total: int, bom: dict[str, float]) -> int:
         if self.auto_replenish:
             return desired_total
         cap = desired_total
-        for material, use in USE_PER_PACK.items():
+        for material, use in bom.items():
             avail = sum(
                 float(lot["remaining"])
                 for lot in self.lots
@@ -868,20 +955,19 @@ class _Shift:
             cap = min(cap, math.floor(avail / use))
         return max(0, cap)
 
-    def _consume_pack_materials(
-        self, line_id: str, made: list[tuple[str, int]], total: int
+    def _consume_order_materials(
+        self, line_id: str, order_id: str, total: int, bom: dict[str, float]
     ) -> None:
-        good = sum(packs for _, packs in made)
-        for order_id, packs in made:
-            for material, use in USE_PER_PACK.items():
-                needed = _decimal(total * packs / good * use)
-                while needed > 0:
-                    lot = self._next_lot(material)
-                    if lot is None:
-                        break
-                    quantity = min(needed, lot["remaining"])
-                    self._take(line_id, order_id, lot, quantity)
-                    needed -= quantity
+        for material in ("DOUGH", "FILL", "BOX"):
+            use = bom[material]
+            needed = _decimal(total * use)
+            while needed > 0:
+                lot = self._next_lot(material)
+                if lot is None:
+                    break
+                quantity = min(needed, lot["remaining"])
+                self._take(line_id, order_id, lot, quantity)
+                needed -= quantity
 
     def _next_lot(self, material: str, min_qty: Decimal = Decimal("0")) -> Row | None:
         for lot in self.lots:

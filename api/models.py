@@ -76,6 +76,37 @@ class GameOut(BaseModel):
     open_incidents: list[IncidentOut]
 
 
+class BomItem(BaseModel):
+    material: Literal["DOUGH", "FILL", "FILM", "BOX"]
+    quantity: StrictInt | StrictFloat
+    unit: Literal["kg", "roll", "unit"]
+    basis: Literal["per_pack", "per_shift_roll"]
+
+
+class SkuCreate(BaseModel):
+    sku_id: str
+    name: str
+    ideal_rate_ppm: StrictInt
+    setup_minutes: StrictInt
+    bom: list[BomItem]
+
+
+class SkuUpdate(BaseModel):
+    name: str | None = None
+    ideal_rate_ppm: StrictInt | None = None
+    setup_minutes: StrictInt | None = None
+    bom: list[BomItem] | None = None
+
+
+class SkuOut(BaseModel):
+    sku_id: str
+    name: str
+    origin: Literal["builtin", "player"]
+    ideal_rate_ppm: int
+    setup_minutes: int
+    bom: list[BomItem]
+
+
 class OrderCreate(BaseModel):
     sku_id: str
     line_id: str

@@ -118,6 +118,9 @@
       "level_not_available": "Esta fase ainda está bloqueada.",
       "invalid_request": "O servidor não aceitou este pedido.",
       "invalid_steps": "Os passos precisam ser um número inteiro entre 1 e 32.",
+      "invalid_sku": "Confira o ID (SKU-XXXX), nome, velocidade ideal (10–500) e setup (0–120 min).",
+      "invalid_bom": "Informe quantidades positivas para os 4 materiais (rolos inteiros para Filme).",
+      "sku_already_exists": "Já existe um SKU com este ID neste jogo.",
       "sku_not_found": "Este SKU não existe.",
       "line_not_found": "Esta linha não existe.",
       "invalid_quantity": "Digite um número inteiro de pacotes acima de 0.",
@@ -186,6 +189,33 @@
       "kg": "kg",
       "roll": "rolos",
       "unit": "unidades"
+    },
+    "recipes": {
+      "title": "Produtos e Receitas",
+      "hint": "Cada SKU define sua BOM, velocidade ideal e tempo de setup na troca de sabor. Alterações valem para ticks futuros.",
+      "origin": { "builtin": "Padrão", "player": "Personalizado" },
+      "summary": "Velocidade ideal: {{rate}} pct/min · Setup: {{setup}} min",
+      "bomItem": "{{material}}: {{quantity}} {{unit}}",
+      "edit": "Editar",
+      "editRecipe": "Editar {{name}}",
+      "editing": "Editando receita",
+      "save": "Salvar receita",
+      "cancel": "Cancelar",
+      "createTitle": "Novo produto",
+      "code": "Código do produto",
+      "codePlaceholder": "SKU-LIMAO",
+      "name": "Nome do produto",
+      "rate": "Velocidade (pct/min)",
+      "setup": "Setup (min)",
+      "createSubmit": "Criar produto",
+      "created": "{{sku}} criado.",
+      "updated": "{{sku}} atualizado.",
+      "bomLabel": {
+        "DOUGH": "Massa (kg/pct)",
+        "FILL": "Recheio (kg/pct)",
+        "FILM": "Filme (rolos/turno)",
+        "BOX": "Caixa (un/pct)"
+      }
     }
   }
 }

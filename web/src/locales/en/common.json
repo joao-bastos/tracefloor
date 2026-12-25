@@ -118,6 +118,9 @@
       "level_not_available": "This level is still locked.",
       "invalid_request": "The server did not accept this request.",
       "invalid_steps": "Steps must be a whole number between 1 and 32.",
+      "invalid_sku": "Check SKU ID (SKU-XXXX), name, ideal rate (10–500) and setup (0–120 min).",
+      "invalid_bom": "Provide positive quantities for all 4 materials (whole rolls for Film).",
+      "sku_already_exists": "A SKU with this ID already exists in this game.",
       "sku_not_found": "This SKU does not exist.",
       "line_not_found": "This line does not exist.",
       "invalid_quantity": "Enter a whole number of packs above 0.",
@@ -186,6 +189,33 @@
       "kg": "kg",
       "roll": "rolls",
       "unit": "units"
+    },
+    "recipes": {
+      "title": "Products & Recipes",
+      "hint": "Each SKU defines its BOM, ideal production rate and changeover setup time. Changes apply to future ticks.",
+      "origin": { "builtin": "Built-in", "player": "Custom" },
+      "summary": "Ideal rate: {{rate}} packs/min · Setup: {{setup}} min",
+      "bomItem": "{{material}}: {{quantity}} {{unit}}",
+      "edit": "Edit",
+      "editRecipe": "Edit {{name}}",
+      "editing": "Editing recipe",
+      "save": "Save recipe",
+      "cancel": "Cancel",
+      "createTitle": "New product",
+      "code": "Product code",
+      "codePlaceholder": "SKU-LEMON",
+      "name": "Product name",
+      "rate": "Ideal rate (packs/min)",
+      "setup": "Setup (min)",
+      "createSubmit": "Create product",
+      "created": "{{sku}} created.",
+      "updated": "{{sku}} updated.",
+      "bomLabel": {
+        "DOUGH": "Dough (kg/pack)",
+        "FILL": "Filling (kg/pack)",
+        "FILM": "Film (rolls/shift)",
+        "BOX": "Box (unit/pack)"
+      }
     }
   }
 }

@@ -8,6 +8,10 @@ export type Level = components['schemas']['LevelOut']
 export type Order = components['schemas']['OrderOut']
 export type OrderCreate = components['schemas']['OrderCreate']
 export type Lot = components['schemas']['LotOut']
+export type Sku = components['schemas']['SkuOut']
+export type SkuCreate = components['schemas']['SkuCreate']
+export type SkuUpdate = components['schemas']['SkuUpdate']
+export type BomItem = components['schemas']['BomItem']
 
 export class ApiError extends Error {
   readonly code: string
@@ -62,4 +66,14 @@ export const api = {
       }),
     ),
   lots: (gameId: string) => unwrap(client.GET('/api/games/{game_id}/lots', game(gameId))),
+  skus: (gameId: string) => unwrap(client.GET('/api/games/{game_id}/skus', game(gameId))),
+  createSku: (gameId: string, body: SkuCreate) =>
+    unwrap(client.POST('/api/games/{game_id}/skus', { ...game(gameId), body })),
+  updateSku: (gameId: string, skuId: string, body: SkuUpdate) =>
+    unwrap(
+      client.PATCH('/api/games/{game_id}/skus/{sku_id}', {
+        params: { path: { game_id: gameId, sku_id: skuId } },
+        body,
+      }),
+    ),
 }

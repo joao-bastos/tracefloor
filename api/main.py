@@ -17,12 +17,16 @@ from api.models import (
     LotOut,
     OrderCreate,
     OrderOut,
+    SkuCreate,
+    SkuOut,
+    SkuUpdate,
     TickAdvance,
     TriageOut,
 )
 from sim.engine import run_shift, run_ticks
 from sim.levels import LEVEL_ORDER, LEVELS
 from sim.pcp import cancel_order, create_order, list_lots, list_orders
+from sim.recipes import create_sku, list_skus, update_sku
 from sim.store import GameStore
 
 # The default opens the local database of "supabase db start", which has no secrets.
@@ -107,6 +111,43 @@ def create_app(
     @app.get("/api/games/{game_id}/lots", response_model=list[LotOut], responses=_errors(404, 503))
     def get_lots(game_id: str) -> Any:
         return list_lots(store, game_id)
+
+    @app.get("/api/games/{game_id}/skus", response_model=list[SkuOut], responses=_errors(404, 503))
+    def get_skus(game_id: str) -> Any:
+        return list_skus(store, game_id)
+
+    @app.post(
+        "/api/games/{game_id}/skus",
+        status_code=201,
+        response_model=SkuOut,
+        responses=_errors(404, 409, 422, 503),
+    )
+    def post_sku(game_id: str, body: SkuCreate) -> Any:
+        return create_sku(
+            store,
+            game_id,
+            body.sku_id,
+            body.name,
+            body.ideal_rate_ppm,
+            body.setup_minutes,
+            [item.model_dump() for item in body.bom],
+        )
+
+    @app.patch(
+        "/api/games/{game_id}/skus/{sku_id}",
+        response_model=SkuOut,
+        responses=_errors(404, 409, 422, 503),
+    )
+    def patch_sku(game_id: str, sku_id: str, body: SkuUpdate) -> Any:
+        return update_sku(
+            store,
+            game_id,
+            sku_id,
+            name=body.name,
+            ideal_rate_ppm=body.ideal_rate_ppm,
+            setup_minutes=body.setup_minutes,
+            bom=[item.model_dump() for item in body.bom] if body.bom is not None else None,
+        )
 
     @app.post(
         "/api/games/{game_id}/incidents/{incident_id}/triage",

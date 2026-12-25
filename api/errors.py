@@ -17,6 +17,7 @@ from sim.pcp import (
     OrderNotFound,
     SkuNotFound,
 )
+from sim.recipes import InvalidBom, InvalidSku, RecipeNotFound, SkuAlreadyExists
 from sim.store import (
     DatabaseUnavailable,
     GameFinished,
@@ -34,6 +35,10 @@ DOMAIN_ERRORS: dict[type[Exception], tuple[int, str, str]] = {
     DatabaseUnavailable: (503, "database_unavailable", "The database is not answering."),
     GameFinished: (409, "game_finished", "This game has no shifts left."),
     InvalidSteps: (422, "invalid_steps", "Steps must be a whole number between 1 and 32."),
+    InvalidSku: (422, "invalid_sku", "The SKU definition is not valid."),
+    InvalidBom: (422, "invalid_bom", "The bill of materials is not valid."),
+    SkuAlreadyExists: (409, "sku_already_exists", "This SKU already exists in this game."),
+    RecipeNotFound: (404, "sku_not_found", "This SKU does not exist."),
     SkuNotFound: (422, "sku_not_found", "This SKU does not exist."),
     LineNotFound: (422, "line_not_found", "This line does not exist."),
     InvalidQuantity: (422, "invalid_quantity", "The quantity must be a whole number above 0."),
