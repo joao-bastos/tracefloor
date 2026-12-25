@@ -3,6 +3,13 @@ import { expect, type Page } from '@playwright/test'
 
 export const runShift = (page: Page) => page.getByRole('button', { name: /^(Run shift|Rodar turno)$/ })
 
+/** Boot existing Plain-view regression specs explicitly in Plain view (AD-030, criterion 3). */
+export async function usePlainView(page: Page) {
+  await page.addInitScript(() => {
+    window.localStorage.setItem('tracefloor.view', 'plain')
+  })
+}
+
 export async function startLevel(page: Page) {
   await page.goto('/')
   await page.getByRole('button', { name: /^(Start|Começar):/ }).click()

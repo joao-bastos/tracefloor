@@ -295,12 +295,15 @@ transição.
 
 ## Pendente
 
-Fora do escopo da feature base; entra quando a feature que precisa dele for planejada:
+Fora do escopo até a retomada da frente de IA:
 
-- Tema escuro (noite) de todos os tokens acima.
-- Tokens do diorama: `sky.t1/t2/t3`, `inspector.content`, `human.decision`,
-  `evidence.id`, fonte pixel para números grandes.
-- Componentes das telas T2–T13: MachineSign, IncidentBubble, InspectorDialog,
-  ToolCallLine, CaseFileStamp, EvidenceItem, SopCitation, ChoiceCard, SignedStamp,
-  StarRating, AchievementToast, ScoreTile, EvalCell.
-- Prints e HTML das telas em `web/design/stitch/`.
+- Tokens e componentes de IA (`inspector.content`, `human.decision`, `evidence.id`, `InspectorDialog`, `ToolCallLine`, `CaseFileStamp`, `EvidenceItem`, `SopCitation`, `ChoiceCard`, `SignedStamp`, `AchievementToast`, `ScoreTile`, `EvalCell`).
+- Prints e HTML das telas futuras em `web/design/stitch/`.
+
+## Diorama e Tema Escuro (AD-030)
+
+Entram em `web/src/styles/theme.css`:
+- **Foreground dedicado sobre preenchimento:** `--color-action-primary-on` e `--color-status-alert-on` mantêm texto escuro de alto contraste (≥ 5,9:1 e ≥ 10,7:1) tanto no tema claro quanto no tema escuro.
+- **Tema escuro (`:root[data-theme="dark"]`):** superfícies noturnas (`#14171F`, `#1D222E`, `#262C3B`), traço creme (`#E8E0D0`), sombra dura (`--color-shadow: #090B10`) e variantes de status com contraste WCAG AA verificado.
+- **Tokens do diorama:** `--color-sky-t1` / `t2` / `t3` (manhã, tarde, noite), `--color-hill` / `hill-shade`, `--color-belt` / `belt-stripe`, `--color-cookie` / `cookie-cream`, `--color-factory-wall` / `roof` / `window-lit`, `--color-smoke`, `--color-star-filled` / `star-empty` e `--color-note-bg` / `note-text`.
+- **Movimento reduzido:** animações CSS do diorama só rodam quando `@media (prefers-reduced-motion: no-preference)` e `:root:not([data-motion="reduced"])`.

@@ -44,7 +44,7 @@ const STATUS_BADGE = {
   },
   alert: {
     Icon: TriangleAlert,
-    cls: 'border-transparent bg-status-alert text-text-primary',
+    cls: 'border-transparent bg-status-alert text-status-alert-on',
   },
   stopped: {
     Icon: CircleX,

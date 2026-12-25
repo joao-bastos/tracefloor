@@ -319,5 +319,50 @@
     "noDowntime": "Nenhuma parada registrada nos turnos em que este lote foi usado.",
     "incidentsTitle": "Incidentes ligados",
     "noIncidents": "Nenhum incidente registrado nos turnos em que este lote foi usado."
+  },
+  "prefs": {
+    "viewLabel": "Modo de exibição",
+    "view": {
+      "diorama": "Diorama",
+      "plain": "Modo simples"
+    },
+    "theme": {
+      "switchDark": "Ativar tema escuro",
+      "switchLight": "Ativar tema claro"
+    },
+    "motion": {
+      "reduce": "Reduzir movimento",
+      "enable": "Ativar animações"
+    },
+    "sound": {
+      "turnOn": "Ativar som",
+      "turnOff": "Silenciar som"
+    }
+  },
+  "diorama": {
+    "entryAlt": "Diorama ilustrado da fábrica de biscoitos sobre uma colina verde",
+    "sceneAlt": "Maquete animada da fábrica de biscoitos TraceFloor",
+    "sky": {
+      "T1": "Turno da manhã",
+      "T2": "Turno da tarde",
+      "T3": "Turno da noite",
+      "idle": "Fábrica pronta"
+    },
+    "stars": {
+      "label": "{{stars}} de 3 estrelas",
+      "plantSummary": "OEE da planta {{oee}}",
+      "lineSummary": "OEE {{oee}}"
+    },
+    "note": {
+      "title": "Recado do turno",
+      "n0": "Forno aquecido, esteiras alinhadas e café pronto.",
+      "n1": "Conferir tensão da embaladora antes da próxima troca de sabor.",
+      "n2": "Chão limpo, ritmo constante e bandejas organizadas.",
+      "n3": "Regra do turno da noite: registrar toda parada antes da passagem.",
+      "n4": "Lote fresco de massa posicionado na entrada da formação.",
+      "n5": "Acompanhar a temperatura da selagem em corridas longas."
+    },
+    "moreIncidents": "+{{count}} mais",
+    "lineTabs": "Linhas de produção"
   }
 }

@@ -12,7 +12,7 @@ const LOOK = {
   },
   alert: {
     Icon: TriangleAlert,
-    badge: 'border-transparent bg-status-alert text-text-primary',
+    badge: 'border-transparent bg-status-alert text-status-alert-on',
     box: 'border-status-alert-border bg-status-alert-bg text-status-alert-text',
   },
   stopped: {

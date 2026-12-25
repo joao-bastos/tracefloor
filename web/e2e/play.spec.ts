@@ -1,5 +1,9 @@
 import { expect, test } from '@playwright/test'
-import { expectGoodPage, runShift, runShifts, startLevel } from './helpers'
+import { expectGoodPage, runShift, runShifts, startLevel, usePlainView } from './helpers'
+
+test.beforeEach(async ({ page }) => {
+  await usePlainView(page)
+})
 
 test('the entry shows five levels, one of them open', async ({ page }) => {
   // criterion 14

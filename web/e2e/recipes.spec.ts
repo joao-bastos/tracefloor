@@ -1,5 +1,9 @@
 import { expect, test } from '@playwright/test'
-import { expectGoodPage, startLevel } from './helpers'
+import { expectGoodPage, startLevel, usePlainView } from './helpers'
+
+test.beforeEach(async ({ page }) => {
+  await usePlainView(page)
+})
 
 test('create and edit SKU recipes in PCP and plan order with new SKU', async ({ page }) => {
   // criterion 18
