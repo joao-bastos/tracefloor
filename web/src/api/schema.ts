@@ -651,6 +651,8 @@ export interface components {
             unit: "kg" | "roll" | "unit";
             /** Segregable */
             segregable: boolean;
+            /** Allocatable */
+            allocatable: boolean;
             /** Allocated Lines */
             allocated_lines: string[];
         };

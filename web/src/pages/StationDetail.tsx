@@ -1,5 +1,15 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowLeft, Pause, Play, Wrench } from 'lucide-react'
+import {
+  ArrowLeft,
+  CircleCheck,
+  CirclePause,
+  CircleX,
+  Clock,
+  Pause,
+  Play,
+  TriangleAlert,
+  Wrench,
+} from 'lucide-react'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
@@ -26,6 +36,29 @@ const REASONS = [
   'other',
 ] as const
 const FACTORS = ['availability', 'performance', 'quality'] as const
+
+const STATUS_BADGE = {
+  ok: {
+    Icon: CircleCheck,
+    cls: 'border-transparent bg-status-ok-bg text-status-ok-text',
+  },
+  alert: {
+    Icon: TriangleAlert,
+    cls: 'border-transparent bg-status-alert text-text-primary',
+  },
+  stopped: {
+    Icon: CircleX,
+    cls: 'border-transparent bg-status-stopped font-bold text-status-stopped-on',
+  },
+  idle: {
+    Icon: CirclePause,
+    cls: 'border-dashed border-outline-soft bg-surface text-text-secondary',
+  },
+  notStarted: {
+    Icon: Clock,
+    cls: 'border-dashed border-outline-soft bg-surface text-text-muted',
+  },
+} as const
 
 export function StationDetail() {
   const { gameId = '', stationId = '' } = useParams()
@@ -72,6 +105,7 @@ function StationView({ detail }: { detail: StationDetailData }) {
 
   const finished = detail.game_status === 'finished'
   const statusKey = detail.status ?? 'notStarted'
+  const { Icon: StatusIcon, cls: statusCls } = STATUS_BADGE[statusKey]
   const started = detail.current_shift_id !== null
 
   const refresh = async () => {
@@ -120,7 +154,10 @@ function StationView({ detail }: { detail: StationDetailData }) {
           <div className="flex flex-wrap items-center gap-2">
             <span className="id-tag">{detail.station_id}</span>
             <span className="id-tag">{detail.line_id}</span>
-            <span className="rounded-box border border-outline-soft bg-surface-sunken px-2 py-0.5 font-mono text-xs font-medium">
+            <span
+              className={`inline-flex items-center gap-1 rounded-box border px-2 py-0.5 font-mono text-xs font-medium ${statusCls}`}
+            >
+              <StatusIcon aria-hidden className="size-3.5 shrink-0" />
               {t(`station.status.${statusKey}`)}
             </span>
             {detail.live_status && (

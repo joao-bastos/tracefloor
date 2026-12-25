@@ -330,6 +330,12 @@ class _Shift:
                        WHERE game_id = %s AND lot_id = %s""",
                     (lot["remaining"], lot["status"], self.game_id, lot["lot_id"]),
                 )
+                if lot["status"] == "consumed":
+                    self.conn.execute(
+                        """DELETE FROM mes.line_lot_allocations
+                           WHERE game_id = %s AND lot_id = %s""",
+                        (self.game_id, lot["lot_id"]),
+                    )
 
         for order in self.dirty_orders.values():
             self.conn.execute(
@@ -585,6 +591,17 @@ class _Shift:
                 )
 
         # Strict precedence 4: continue any active setup persisted from a previous tick.
+        if int(line["setup_remaining_min"] or 0) > 0:
+            next_sku = queue[0]["sku_id"]
+            if next_sku == line["last_sku_id"]:
+                line["setup_remaining_min"] = 0
+                line["setup_target_sku_id"] = None
+            elif line["setup_target_sku_id"] and next_sku != line["setup_target_sku_id"]:
+                line["setup_target_sku_id"] = next_sku
+                line["setup_remaining_min"] = int(self.recipes[next_sku]["setup_minutes"])
+                if line["setup_remaining_min"] == 0:
+                    line["last_sku_id"] = next_sku
+                    line["setup_target_sku_id"] = None
         if cursor < tick_end and int(line["setup_remaining_min"] or 0) > 0:
             start_min = max(last_ev_end, math.ceil(cursor))
             if start_min < tick_end:
@@ -1044,6 +1061,15 @@ class _Shift:
                   SET status = 'consumed'
                 WHERE game_id = %s AND lot_id = %s AND remaining = 0 AND status = 'in_use'""",
             (self.game_id, lot_id),
+        )
+        self.conn.execute(
+            """DELETE FROM mes.line_lot_allocations
+               WHERE game_id = %s AND lot_id = %s
+                 AND EXISTS (
+                     SELECT 1 FROM mes.material_lots
+                     WHERE game_id = %s AND lot_id = %s AND status = 'consumed'
+                 )""",
+            (self.game_id, lot_id, self.game_id, lot_id),
         )
 
     def _ensure_film_consumption_row(self, line_id: str, order_id: str, film_lot_id: str) -> None:

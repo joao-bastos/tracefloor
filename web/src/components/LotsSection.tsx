@@ -223,10 +223,7 @@ export function LotsSection(props: {
                 <div className="grid min-w-0 grid-cols-2 gap-2">
                   {MATERIALS.map((mat) => {
                     const available = lots.filter(
-                      (lot) =>
-                        lot.material === mat &&
-                        (lot.status === 'released' || lot.status === 'in_use') &&
-                        lot.remaining > 0,
+                      (lot) => lot.material === mat && lot.allocatable,
                     )
                     const current = currentAllocation(line.line_id, mat)
                     return (

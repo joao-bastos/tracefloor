@@ -156,6 +156,7 @@ def test_the_lots_follow_fifo(client):  # criterion 33
         "remaining": 6000,
         "unit": "kg",
         "segregable": True,
+        "allocatable": True,
         "allocated_lines": [],
     }
 

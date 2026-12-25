@@ -17,6 +17,7 @@
       "description": "Continuous operation with no shift limit, random stops and scrap by seed, and automatic shift rollover (T1, T2, T3).",
       "seed": "Seed (optional)",
       "seedPlaceholder": "42",
+      "invalidSeed": "Enter a whole number 0 or higher, or leave blank.",
       "start": "Start sandbox",
       "starting": "Starting…"
     }

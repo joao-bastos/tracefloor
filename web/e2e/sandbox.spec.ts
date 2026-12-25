@@ -5,6 +5,9 @@ test('start 24h sandbox, step ticks, play/pause, and finish shift', async ({ pag
   // criteria 11, 12
   await page.goto('/')
   await expect(page.getByRole('heading', { name: '24h Sandbox Mode' })).toBeVisible()
+  await page.getByLabel('Seed (optional)').fill('-5')
+  await page.getByRole('button', { name: 'Start sandbox' }).click()
+  await expect(page.getByRole('alert')).toContainText('0 or higher')
   await page.getByLabel('Seed (optional)').fill('12')
   await page.getByRole('button', { name: 'Start sandbox' }).click()
 

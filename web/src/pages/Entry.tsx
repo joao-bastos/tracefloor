@@ -10,6 +10,7 @@ export function Entry() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const [sandboxSeed, setSandboxSeed] = useState('')
+  const [seedError, setSeedError] = useState(false)
   const levels = useQuery({ queryKey: ['levels'], queryFn: api.levels })
   const start = useMutation({
     mutationFn: (vars: { levelId: string; seed?: number }) => api.createGame(vars.levelId, vars.seed),
@@ -19,9 +20,18 @@ export function Entry() {
   const startSandbox = () => {
     if (start.isPending) return
     const trimmed = sandboxSeed.trim()
-    const parsed = trimmed === '' ? undefined : Number(trimmed)
-    const validSeed = parsed !== undefined && Number.isInteger(parsed) && parsed >= 0 ? parsed : undefined
-    start.mutate({ levelId: 'sandbox', seed: validSeed })
+    if (trimmed === '') {
+      setSeedError(false)
+      start.mutate({ levelId: 'sandbox' })
+      return
+    }
+    const parsed = Number(trimmed)
+    if (!Number.isInteger(parsed) || parsed < 0) {
+      setSeedError(true)
+      return
+    }
+    setSeedError(false)
+    start.mutate({ levelId: 'sandbox', seed: parsed })
   }
 
   return (
@@ -40,27 +50,38 @@ export function Entry() {
           </h2>
           <p className="max-w-2xl text-text-secondary">{t('entry.sandbox.description')}</p>
         </div>
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="grid gap-1 text-sm">
-            <span className="font-medium text-text-secondary">{t('entry.sandbox.seed')}</span>
-            <input
-              type="number"
-              min={0}
-              step={1}
-              value={sandboxSeed}
-              placeholder={t('entry.sandbox.seedPlaceholder')}
-              onChange={(event) => setSandboxSeed(event.target.value)}
-              className="min-h-11 w-32 rounded-box border-2 border-outline bg-surface px-3 font-mono text-sm"
-            />
-          </label>
-          <button
-            type="button"
-            className="btn btn-primary"
-            aria-disabled={start.isPending}
-            onClick={startSandbox}
-          >
-            {start.isPending ? t('entry.sandbox.starting') : t('entry.sandbox.start')}
-          </button>
+        <div className="grid gap-2">
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="grid gap-1 text-sm">
+              <span className="font-medium text-text-secondary">{t('entry.sandbox.seed')}</span>
+              <input
+                type="number"
+                min={0}
+                step={1}
+                value={sandboxSeed}
+                placeholder={t('entry.sandbox.seedPlaceholder')}
+                aria-invalid={seedError}
+                onChange={(event) => {
+                  setSandboxSeed(event.target.value)
+                  if (seedError) setSeedError(false)
+                }}
+                className="min-h-11 w-32 rounded-box border-2 border-outline bg-surface px-3 font-mono text-sm"
+              />
+            </label>
+            <button
+              type="button"
+              className="btn btn-primary"
+              aria-disabled={start.isPending}
+              onClick={startSandbox}
+            >
+              {start.isPending ? t('entry.sandbox.starting') : t('entry.sandbox.start')}
+            </button>
+          </div>
+          {seedError && (
+            <p role="alert" className="text-sm font-semibold text-error-text">
+              {t('entry.sandbox.invalidSeed')}
+            </p>
+          )}
         </div>
       </section>
       {levels.isPending && <p role="status">{t('entry.loading')}</p>}

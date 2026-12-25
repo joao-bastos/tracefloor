@@ -38,6 +38,11 @@ function Plant({ game }: { game: Game }) {
   const [speed, setSpeed] = useState<'1x' | '5x'>('1x')
   const [autoPaused, setAutoPaused] = useState(false)
   const autoTicksRef = useRef(0)
+  const lastActionRef = useRef<
+    | { kind: 'shift' }
+    | { kind: 'tick'; steps: number }
+    | { kind: 'pause'; lineId: string; paused: boolean }
+  >({ kind: 'shift' })
 
   const syncGame = (next: Game) => {
     queryClient.setQueryData(gameKey, next)
@@ -47,12 +52,18 @@ function Plant({ game }: { game: Game }) {
   }
 
   const shift = useMutation({
-    mutationFn: () => api.runShift(game.game_id),
+    mutationFn: () => {
+      lastActionRef.current = { kind: 'shift' }
+      return api.runShift(game.game_id)
+    },
     onSuccess: syncGame,
   })
 
   const tick = useMutation({
-    mutationFn: (steps: number) => api.advanceTicks(game.game_id, steps),
+    mutationFn: (steps: number) => {
+      lastActionRef.current = { kind: 'tick', steps }
+      return api.advanceTicks(game.game_id, steps)
+    },
     onSuccess: (next) => {
       syncGame(next)
       if (next.status === 'finished') {
@@ -66,25 +77,35 @@ function Plant({ game }: { game: Game }) {
   })
 
   const pauseLine = useMutation({
-    mutationFn: ({ lineId, paused }: { lineId: string; paused: boolean }) =>
-      api.setLinePaused(game.game_id, lineId, paused),
+    mutationFn: ({ lineId, paused }: { lineId: string; paused: boolean }) => {
+      lastActionRef.current = { kind: 'pause', lineId, paused }
+      return api.setLinePaused(game.game_id, lineId, paused)
+    },
     onSuccess: syncGame,
   })
 
-  // The shift may have run even though its answer was lost, so look before running another one.
+  // The last action may have succeeded even though its answer was lost, so check before retrying.
   const retry = useMutation({
     mutationFn: async () => {
+      const action = lastActionRef.current
+      if (action.kind === 'pause') {
+        return api.setLinePaused(game.game_id, action.lineId, action.paused)
+      }
       const current = await api.game(game.game_id)
       const alreadyAdvanced =
         current.shifts_run > game.shifts_run ||
         current.shift_minute !== game.shift_minute ||
         current.status === 'finished'
-      return alreadyAdvanced ? current : api.runShift(game.game_id)
+      if (alreadyAdvanced) return current
+      return action.kind === 'tick'
+        ? api.advanceTicks(game.game_id, action.steps)
+        : api.runShift(game.game_id)
     },
     onSuccess: (next) => {
       syncGame(next)
       shift.reset()
       tick.reset()
+      pauseLine.reset()
     },
   })
 
@@ -111,10 +132,10 @@ function Plant({ game }: { game: Game }) {
   }, [playing, speed, game.status, game.shifts_run, game.shift_minute, tick, shift.isPending, retry.isPending])
 
   const runningShift = shift.isPending || retry.isPending
-  const busy = runningShift || tick.isPending
+  const busy = runningShift || tick.isPending || pauseLine.isPending
   const finished = game.status === 'finished'
   const blocked = busy || finished
-  const error = busy ? null : (retry.error ?? shift.error ?? tick.error)
+  const error = busy ? null : (retry.error ?? shift.error ?? tick.error ?? pauseLine.error)
 
   const togglePlay = () => {
     if (finished) return
@@ -126,6 +147,7 @@ function Plant({ game }: { game: Game }) {
       retry.reset()
       shift.reset()
       tick.reset()
+      pauseLine.reset()
       setPlaying(true)
     }
   }
@@ -172,12 +194,13 @@ function Plant({ game }: { game: Game }) {
                 key={option}
                 type="button"
                 aria-pressed={speed === option}
-                onClick={() => setSpeed(option)}
+                aria-disabled={finished}
+                onClick={() => !finished && setSpeed(option)}
                 className={`min-h-11 px-3 font-mono text-sm font-medium ${
                   speed === option
-                    ? 'bg-action-primary text-text-primary'
+                    ? 'bg-outline text-surface'
                     : 'bg-surface text-text-secondary'
-                }`}
+                } ${finished ? 'opacity-60' : ''}`}
               >
                 {t(`plant.speed${option}`)}
               </button>

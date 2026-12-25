@@ -143,6 +143,7 @@ class LotOut(BaseModel):
     remaining: float
     unit: Literal["kg", "roll", "unit"]
     segregable: bool
+    allocatable: bool
     allocated_lines: list[str]
 
 
