@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus, ShieldAlert, X } from 'lucide-react'
 import { useId, useState } from 'react'
 import { useTranslation } from 'react-i18next'
+import { Link } from 'react-router'
 import { api, ApiError, type Game, type Lot } from '../api/client'
 import { amount } from '../lib/format'
 import { ErrorBanner } from './ErrorBanner'
@@ -273,7 +274,12 @@ export function LotsSection(props: {
             data-testid={lot.lot_id}
             className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-divider py-2 first:border-0"
           >
-            <span className="id-tag">{lot.lot_id}</span>
+            <Link
+              to={`/games/${game.game_id}/lots/${lot.lot_id}`}
+              className="id-tag underline-offset-2 hover:underline"
+            >
+              {lot.lot_id}
+            </Link>
             <span>{t(`pcp.lotStatus.${lot.status}`)}</span>
             {lot.allocated_lines.map((lid) => (
               <span
@@ -327,7 +333,12 @@ export function LotsSection(props: {
           {lots.map((lot) => (
             <tr key={lot.lot_id} data-testid={lot.lot_id} className="border-t border-divider">
               <th scope="row" className={`${cell} font-normal`}>
-                <span className="id-tag">{lot.lot_id}</span>
+                <Link
+              to={`/games/${game.game_id}/lots/${lot.lot_id}`}
+              className="id-tag underline-offset-2 hover:underline"
+            >
+              {lot.lot_id}
+            </Link>
                 {lot.allocated_lines.map((lid) => (
                   <span
                     key={lid}

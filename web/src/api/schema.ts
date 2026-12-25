@@ -257,6 +257,40 @@ export interface paths {
         patch: operations["patch_downtime_api_games__game_id__downtime__event_id__patch"];
         trace?: never;
     };
+    "/api/games/{game_id}/stations/{station_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Station Detail */
+        get: operations["get_station_detail_api_games__game_id__stations__station_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/games/{game_id}/lots/{lot_id}/trace": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Lot Trace */
+        get: operations["get_lot_trace_api_games__game_id__lots__lot_id__trace_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/games/{game_id}/skus": {
         parameters: {
             query?: never;
@@ -313,6 +347,27 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActiveLotOut */
+        ActiveLotOut: {
+            /**
+             * Material
+             * @enum {string}
+             */
+            material: "DOUGH" | "FILL" | "FILM" | "BOX";
+            /** Lot Id */
+            lot_id: string | null;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "mounted" | "allocated" | "consumed" | "fifo" | "none";
+            /** Status */
+            status: ("released" | "in_use" | "consumed" | "segregated") | null;
+            /** Remaining */
+            remaining: number | null;
+            /** Unit */
+            unit: ("kg" | "roll" | "unit") | null;
+        };
         /** BomItem */
         BomItem: {
             /**
@@ -544,6 +599,26 @@ export interface components {
             /** Paused */
             paused: boolean;
         };
+        /** LotConsumptionOut */
+        LotConsumptionOut: {
+            /** Shift Id */
+            shift_id: string;
+            /** Line Id */
+            line_id: string;
+            /** Order Id */
+            order_id: string;
+            /** Sku Id */
+            sku_id: string;
+            /** Quantity */
+            quantity: number;
+            /**
+             * Order Status
+             * @enum {string}
+             */
+            order_status: "planned" | "running" | "completed" | "cancelled";
+            /** Order Produced */
+            order_produced: number;
+        };
         /** LotCreate */
         LotCreate: {
             /** Material */
@@ -578,6 +653,23 @@ export interface components {
             segregable: boolean;
             /** Allocated Lines */
             allocated_lines: string[];
+        };
+        /** LotTraceOut */
+        LotTraceOut: {
+            /** Game Id */
+            game_id: string;
+            /**
+             * Game Status
+             * @enum {string}
+             */
+            game_status: "running" | "finished";
+            lot: components["schemas"]["LotOut"];
+            /** Consumptions */
+            consumptions: components["schemas"]["LotConsumptionOut"][];
+            /** Related Downtime */
+            related_downtime: components["schemas"]["DowntimeEventOut"][];
+            /** Related Incidents */
+            related_incidents: components["schemas"]["IncidentOut"][];
         };
         /** MaintenanceIn */
         MaintenanceIn: {
@@ -692,6 +784,83 @@ export interface components {
             setup_minutes?: number | null;
             /** Bom */
             bom?: components["schemas"]["BomItem"][] | null;
+        };
+        /** StationDetailOut */
+        StationDetailOut: {
+            /** Game Id */
+            game_id: string;
+            /**
+             * Game Status
+             * @enum {string}
+             */
+            game_status: "running" | "finished";
+            /** Station Id */
+            station_id: string;
+            /** Line Id */
+            line_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "forming" | "flowpack" | "inspection";
+            /** Status */
+            status: ("ok" | "alert" | "stopped" | "idle") | null;
+            /** Live Status */
+            live_status: ("running" | "stopped" | "setup" | "paused" | "starved" | "maintenance" | "idle") | null;
+            /** Downtime Min */
+            downtime_min: number;
+            /** Symptom */
+            symptom: string | null;
+            /** Maintenance Remaining Min */
+            maintenance_remaining_min: number;
+            /** Tuned Until Shift */
+            tuned_until_shift: number;
+            /** Line Paused */
+            line_paused: boolean;
+            /** Current Shift Id */
+            current_shift_id: string | null;
+            /** Oee */
+            oee: number | null;
+            /** Availability */
+            availability: number | null;
+            /** Performance */
+            performance: number | null;
+            /** Quality */
+            quality: number | null;
+            /** Scrap Rate */
+            scrap_rate: number | null;
+            /** Produced */
+            produced: number;
+            active_order: components["schemas"]["OrderOut"] | null;
+            /** Active Lots */
+            active_lots: components["schemas"]["ActiveLotOut"][];
+            /** Downtime Events */
+            downtime_events: components["schemas"]["DowntimeEventOut"][];
+            /** History */
+            history: components["schemas"]["StationHistoryRowOut"][];
+        };
+        /** StationHistoryRowOut */
+        StationHistoryRowOut: {
+            /** Shift Id */
+            shift_id: string;
+            /** Day */
+            day: number;
+            /**
+             * Shift
+             * @enum {string}
+             */
+            shift: "T1" | "T2" | "T3";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ok" | "alert" | "stopped" | "idle";
+            /** Downtime Min */
+            downtime_min: number;
+            /** Scrap Rate */
+            scrap_rate: number;
+            /** Symptom */
+            symptom: string | null;
         };
         /** StationOut */
         StationOut: {
@@ -1729,6 +1898,106 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    get_station_detail_api_games__game_id__stations__station_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+                station_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StationDetailOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Service Unavailable */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+        };
+    };
+    get_lot_trace_api_games__game_id__lots__lot_id__trace_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                game_id: string;
+                lot_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LotTraceOut"];
+                };
+            };
+            /** @description Not Found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorOut"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description Service Unavailable */

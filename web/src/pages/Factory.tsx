@@ -267,6 +267,7 @@ function Plant({ game }: { game: Game }) {
       {game.lines.map((line) => (
         <LineCard
           key={line.line_id}
+          gameId={game.game_id}
           line={line}
           started={game.shift !== null}
           shiftInProgress={game.shift_in_progress}

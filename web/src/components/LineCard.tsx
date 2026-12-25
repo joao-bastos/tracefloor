@@ -6,6 +6,7 @@ import { integer, NO_VALUE, percent } from '../lib/format'
 import { StationBox } from './StationBox'
 
 export function LineCard({
+  gameId,
   line,
   started,
   shiftInProgress = false,
@@ -13,6 +14,7 @@ export function LineCard({
   pausing = false,
   onTogglePause,
 }: {
+  gameId: string
   line: Line
   started: boolean
   shiftInProgress?: boolean
@@ -58,6 +60,7 @@ export function LineCard({
           {line.stations.map((station) => (
             <StationBox
               key={station.station_id}
+              gameId={gameId}
               station={station}
               shiftInProgress={shiftInProgress}
             />

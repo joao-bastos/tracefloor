@@ -255,5 +255,68 @@
         "BOX": "Box (unit/pack)"
       }
     }
+  },
+  "reason": {
+    "mechanical_failure": "Mechanical failure",
+    "material_defect": "Material defect",
+    "changeover_setup": "Changeover setup",
+    "electrical_fault": "Electrical fault",
+    "sensor_drift": "Sensor drift",
+    "operator_pause": "Operator pause",
+    "material_shortage": "Material shortage",
+    "planned_maintenance": "Planned maintenance",
+    "other": "Other"
+  },
+  "stationDetail": {
+    "loading": "Loading station details…",
+    "notFoundTitle": "Station not found",
+    "backToFactory": "Back to factory",
+    "currentShift": "Current shift: {{shift}}",
+    "maintenanceRemaining": "Maintenance: {{minutes}} min left",
+    "tunedUntil": "Tuned until shift {{shift}}",
+    "metricsTitle": "Line {{line}} metrics (current shift)",
+    "orderAndLots": "Active order & material lots",
+    "noActiveOrder": "No active order on this line.",
+    "activeLots": "Active material lots",
+    "maintenanceTitle": "Schedule maintenance",
+    "maintenanceHint": "Schedules planned maintenance on this station and reduces random stops for the next 2 shifts.",
+    "duration": "Duration",
+    "durationOption": "{{minutes}} min",
+    "scheduleMaintenance": "Schedule maintenance",
+    "maintenanceScheduled": "Scheduled {{minutes}} min maintenance on {{station}}.",
+    "linePausedMsg": "{{line}} paused.",
+    "lineResumedMsg": "{{line}} resumed.",
+    "downtimeTitle": "Shift downtime & operator classification",
+    "noShiftsYet": "No shifts recorded yet.",
+    "noDowntime": "No downtime events in this shift.",
+    "downtimeClass": {
+      "planned": "Planned",
+      "unplanned": "Unplanned"
+    },
+    "eventWindow": "Min {{start}} · {{minutes}} min",
+    "classifiedAs": "Classified as:",
+    "reasonLabel": "Operator reason",
+    "reasonFor": "Operator reason for {{event}}",
+    "noteLabel": "Note (optional)",
+    "notePlaceholder": "Observation (max 200 chars)",
+    "saveClassification": "Save classification",
+    "classifiedMsg": "{{event}} classified.",
+    "historyTitle": "Recent shift history (last 10 shifts)",
+    "downtimeCol": "Downtime"
+  },
+  "lotTrace": {
+    "loading": "Loading lot trace…",
+    "notFoundTitle": "Lot not found",
+    "backToPcp": "Back to PCP",
+    "title": "{{material}} lot genealogy",
+    "segregateLot": "Segregate lot",
+    "notConsumedYet": "This lot has not been consumed yet.",
+    "consumptionsTitle": "Consumptions (orders & shifts)",
+    "order": "Order",
+    "consumed": "Consumed",
+    "downtimeTitle": "Related downtime events",
+    "noDowntime": "No downtime events recorded in the shifts where this lot was used.",
+    "incidentsTitle": "Related incidents",
+    "noIncidents": "No incidents recorded in the shifts where this lot was used."
   }
 }

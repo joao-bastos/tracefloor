@@ -255,5 +255,68 @@
         "BOX": "Caixa (un/pct)"
       }
     }
+  },
+  "reason": {
+    "mechanical_failure": "Falha mecânica",
+    "material_defect": "Defeito de material",
+    "changeover_setup": "Setup de troca",
+    "electrical_fault": "Falha elétrica",
+    "sensor_drift": "Desvio de sensor",
+    "operator_pause": "Pausa do operador",
+    "material_shortage": "Falta de material",
+    "planned_maintenance": "Manutenção planejada",
+    "other": "Outro"
+  },
+  "stationDetail": {
+    "loading": "Carregando detalhes da máquina…",
+    "notFoundTitle": "Estação não encontrada",
+    "backToFactory": "Voltar à fábrica",
+    "currentShift": "Turno atual: {{shift}}",
+    "maintenanceRemaining": "Manutenção: faltam {{minutes}} min",
+    "tunedUntil": "Ajustada até o turno {{shift}}",
+    "metricsTitle": "Métricas da linha {{line}} (turno atual)",
+    "orderAndLots": "Ordem ativa e lotes de material",
+    "noActiveOrder": "Nenhuma ordem ativa nesta linha.",
+    "activeLots": "Lotes de material em uso",
+    "maintenanceTitle": "Agendar manutenção",
+    "maintenanceHint": "Agenda manutenção planejada nesta máquina e reduz paradas aleatórias pelos próximos 2 turnos.",
+    "duration": "Duração",
+    "durationOption": "{{minutes}} min",
+    "scheduleMaintenance": "Agendar manutenção",
+    "maintenanceScheduled": "Manutenção de {{minutes}} min agendada em {{station}}.",
+    "linePausedMsg": "{{line}} pausada.",
+    "lineResumedMsg": "{{line}} retomada.",
+    "downtimeTitle": "Paradas do turno e apontamento do operador",
+    "noShiftsYet": "Nenhum turno registrado ainda.",
+    "noDowntime": "Nenhuma parada registrada neste turno.",
+    "downtimeClass": {
+      "planned": "Planejada",
+      "unplanned": "Não planejada"
+    },
+    "eventWindow": "Min {{start}} · {{minutes}} min",
+    "classifiedAs": "Classificada como:",
+    "reasonLabel": "Motivo do operador",
+    "reasonFor": "Motivo do operador para {{event}}",
+    "noteLabel": "Observação (opcional)",
+    "notePlaceholder": "Observação (máx. 200 caracteres)",
+    "saveClassification": "Salvar apontamento",
+    "classifiedMsg": "{{event}} classificada.",
+    "historyTitle": "Histórico recente de turnos (últimos 10)",
+    "downtimeCol": "Parada"
+  },
+  "lotTrace": {
+    "loading": "Carregando rastreio do lote…",
+    "notFoundTitle": "Lote não encontrado",
+    "backToPcp": "Voltar ao PCP",
+    "title": "Genealogia do lote de {{material}}",
+    "segregateLot": "Segregar lote",
+    "notConsumedYet": "Este lote ainda não foi consumido.",
+    "consumptionsTitle": "Consumos (ordens e turnos)",
+    "order": "Ordem",
+    "consumed": "Consumido",
+    "downtimeTitle": "Paradas ligadas",
+    "noDowntime": "Nenhuma parada registrada nos turnos em que este lote foi usado.",
+    "incidentsTitle": "Incidentes ligados",
+    "noIncidents": "Nenhum incidente registrado nos turnos em que este lote foi usado."
   }
 }

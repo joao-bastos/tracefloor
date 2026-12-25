@@ -13,6 +13,11 @@ export type SkuCreate = components['schemas']['SkuCreate']
 export type SkuUpdate = components['schemas']['SkuUpdate']
 export type BomItem = components['schemas']['BomItem']
 export type DowntimeEvent = components['schemas']['DowntimeEventOut']
+export type ActiveLot = components['schemas']['ActiveLotOut']
+export type StationHistoryRow = components['schemas']['StationHistoryRowOut']
+export type StationDetail = components['schemas']['StationDetailOut']
+export type LotConsumption = components['schemas']['LotConsumptionOut']
+export type LotTrace = components['schemas']['LotTraceOut']
 
 export class ApiError extends Error {
   readonly code: string
@@ -125,6 +130,18 @@ export const api = {
       client.PATCH('/api/games/{game_id}/downtime/{event_id}', {
         params: { path: { game_id: gameId, event_id: eventId } },
         body: { operator_reason: operatorReason, operator_note: operatorNote ?? null },
+      }),
+    ),
+  stationDetail: (gameId: string, stationId: string) =>
+    unwrap(
+      client.GET('/api/games/{game_id}/stations/{station_id}', {
+        params: { path: { game_id: gameId, station_id: stationId } },
+      }),
+    ),
+  lotTrace: (gameId: string, lotId: string) =>
+    unwrap(
+      client.GET('/api/games/{game_id}/lots/{lot_id}/trace', {
+        params: { path: { game_id: gameId, lot_id: lotId } },
       }),
     ),
   skus: (gameId: string) => unwrap(client.GET('/api/games/{game_id}/skus', game(gameId))),

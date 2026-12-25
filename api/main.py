@@ -21,6 +21,7 @@ from api.models import (
     LinePauseUpdate,
     LotCreate,
     LotOut,
+    LotTraceOut,
     MaintenanceIn,
     OrderCreate,
     OrderOut,
@@ -29,6 +30,7 @@ from api.models import (
     SkuCreate,
     SkuOut,
     SkuUpdate,
+    StationDetailOut,
     TickAdvance,
     TriageOut,
 )
@@ -45,6 +47,7 @@ from sim.operations import (
     update_settings,
 )
 from sim.pcp import cancel_order, create_order, list_lots, list_orders
+from sim.queries import lot_trace, station_detail
 from sim.recipes import create_sku, list_skus, update_sku
 from sim.store import GameStore
 
@@ -195,6 +198,22 @@ def create_app(
     )
     def patch_downtime(game_id: str, event_id: str, body: DowntimeClassifyIn) -> Any:
         return classify_downtime(store, game_id, event_id, body.operator_reason, body.operator_note)
+
+    @app.get(
+        "/api/games/{game_id}/stations/{station_id}",
+        response_model=StationDetailOut,
+        responses=_errors(404, 503),
+    )
+    def get_station_detail(game_id: str, station_id: str) -> Any:
+        return station_detail(store, game_id, station_id)
+
+    @app.get(
+        "/api/games/{game_id}/lots/{lot_id}/trace",
+        response_model=LotTraceOut,
+        responses=_errors(404, 503),
+    )
+    def get_lot_trace(game_id: str, lot_id: str) -> Any:
+        return lot_trace(store, game_id, lot_id)
 
     @app.get("/api/games/{game_id}/skus", response_model=list[SkuOut], responses=_errors(404, 503))
     def get_skus(game_id: str) -> Any:

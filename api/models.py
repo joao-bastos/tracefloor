@@ -186,6 +186,72 @@ class DowntimeEventOut(BaseModel):
     classified_at_shift: str | None
 
 
+class ActiveLotOut(BaseModel):
+    material: Literal["DOUGH", "FILL", "FILM", "BOX"]
+    lot_id: str | None
+    source: Literal["mounted", "allocated", "consumed", "fifo", "none"]
+    status: Literal["released", "in_use", "consumed", "segregated"] | None
+    remaining: float | None
+    unit: Literal["kg", "roll", "unit"] | None
+
+
+class StationHistoryRowOut(BaseModel):
+    shift_id: str
+    day: int
+    shift: Literal["T1", "T2", "T3"]
+    status: Literal["ok", "alert", "stopped", "idle"]
+    downtime_min: int
+    scrap_rate: float
+    symptom: str | None
+
+
+class StationDetailOut(BaseModel):
+    game_id: str
+    game_status: Literal["running", "finished"]
+    station_id: str
+    line_id: str
+    kind: Literal["forming", "flowpack", "inspection"]
+    status: Literal["ok", "alert", "stopped", "idle"] | None
+    live_status: (
+        Literal["running", "stopped", "setup", "paused", "starved", "maintenance", "idle"] | None
+    )
+    downtime_min: int
+    symptom: str | None
+    maintenance_remaining_min: int
+    tuned_until_shift: int
+    line_paused: bool
+    current_shift_id: str | None
+    oee: float | None
+    availability: float | None
+    performance: float | None
+    quality: float | None
+    scrap_rate: float | None
+    produced: int
+    active_order: OrderOut | None
+    active_lots: list[ActiveLotOut]
+    downtime_events: list[DowntimeEventOut]
+    history: list[StationHistoryRowOut]
+
+
+class LotConsumptionOut(BaseModel):
+    shift_id: str
+    line_id: str
+    order_id: str
+    sku_id: str
+    quantity: float
+    order_status: Literal["planned", "running", "completed", "cancelled"]
+    order_produced: int
+
+
+class LotTraceOut(BaseModel):
+    game_id: str
+    game_status: Literal["running", "finished"]
+    lot: LotOut
+    consumptions: list[LotConsumptionOut]
+    related_downtime: list[DowntimeEventOut]
+    related_incidents: list[IncidentOut]
+
+
 class ToolCallOut(BaseModel):
     name: str
     arguments: dict[str, Any]
