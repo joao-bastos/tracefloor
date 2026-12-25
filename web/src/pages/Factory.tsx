@@ -5,9 +5,13 @@ import { useTranslation } from 'react-i18next'
 import { Link, useParams } from 'react-router'
 import { api, ApiError, type Game } from '../api/client'
 import { ErrorBanner } from '../components/ErrorBanner'
+import { FactoryDiorama } from '../components/FactoryDiorama'
 import { Incidents } from '../components/Incidents'
 import { LineCard } from '../components/LineCard'
+import { ShiftNote } from '../components/ShiftNote'
 import { NO_VALUE } from '../lib/format'
+import { usePreferences } from '../lib/preferences'
+import { playAlert, playClick, playShiftComplete, unlockAudio } from '../lib/sound'
 import { NotFound } from './NotFound'
 
 const MAX_AUTO_TICKS = 96
@@ -32,6 +36,8 @@ export function Factory() {
 
 function Plant({ game }: { game: Game }) {
   const { t } = useTranslation()
+  const { view, sound } = usePreferences()
+  const soundOn = sound === 'on'
   const queryClient = useQueryClient()
   const gameKey = ['game', game.game_id]
   const [playing, setPlaying] = useState(false)
@@ -45,6 +51,22 @@ function Plant({ game }: { game: Game }) {
   >({ kind: 'shift' })
 
   const syncGame = (next: Game) => {
+    const prevAbnormal = new Set(
+      game.lines
+        .flatMap((line) => line.stations)
+        .filter((s) => s.status === 'alert' || s.status === 'stopped')
+        .map((s) => s.station_id),
+    )
+    const enteredAbnormal = next.lines
+      .flatMap((line) => line.stations)
+      .some((s) => (s.status === 'alert' || s.status === 'stopped') && !prevAbnormal.has(s.station_id))
+
+    if (enteredAbnormal) {
+      playAlert(soundOn)
+    } else if (next.shifts_run > game.shifts_run) {
+      playShiftComplete(soundOn)
+    }
+
     queryClient.setQueryData(gameKey, next)
     for (const key of ['orders', 'lots']) {
       void queryClient.invalidateQueries({ queryKey: [key, game.game_id] })
@@ -139,6 +161,8 @@ function Plant({ game }: { game: Game }) {
 
   const togglePlay = () => {
     if (finished) return
+    unlockAudio(soundOn)
+    playClick(soundOn)
     if (playing) {
       setPlaying(false)
     } else {
@@ -212,6 +236,8 @@ function Plant({ game }: { game: Game }) {
             aria-disabled={blocked}
             onClick={() => {
               if (blocked) return
+              unlockAudio(soundOn)
+              playClick(soundOn)
               setPlaying(false)
               setAutoPaused(false)
               retry.reset()
@@ -226,6 +252,8 @@ function Plant({ game }: { game: Game }) {
             aria-disabled={blocked}
             onClick={() => {
               if (blocked) return
+              unlockAudio(soundOn)
+              playClick(soundOn)
               setPlaying(false)
               setAutoPaused(false)
               retry.reset()
@@ -241,6 +269,8 @@ function Plant({ game }: { game: Game }) {
             aria-disabled={blocked}
             onClick={() => {
               if (blocked) return
+              unlockAudio(soundOn)
+              playClick(soundOn)
               setPlaying(false)
               setAutoPaused(false)
               retry.reset()
@@ -286,19 +316,43 @@ function Plant({ game }: { game: Game }) {
           </Link>
         </div>
       )}
-      <Incidents game={game} />
-      {game.lines.map((line) => (
-        <LineCard
-          key={line.line_id}
-          gameId={game.game_id}
-          line={line}
-          started={game.shift !== null}
-          shiftInProgress={game.shift_in_progress}
-          finished={finished}
-          pausing={pauseLine.isPending && pauseLine.variables?.lineId === line.line_id}
-          onTogglePause={(paused) => pauseLine.mutate({ lineId: line.line_id, paused })}
-        />
-      ))}
+      {view === 'diorama' ? (
+        <>
+          <FactoryDiorama
+            game={game}
+            speed={speed}
+            finished={finished}
+            pausingLineId={pauseLine.isPending ? (pauseLine.variables?.lineId ?? null) : null}
+            onTogglePause={(lineId, paused) => {
+              unlockAudio(soundOn)
+              playClick(soundOn)
+              pauseLine.mutate({ lineId, paused })
+            }}
+          />
+          <ShiftNote game={game} />
+          <Incidents game={game} />
+        </>
+      ) : (
+        <>
+          <Incidents game={game} />
+          {game.lines.map((line) => (
+            <LineCard
+              key={line.line_id}
+              gameId={game.game_id}
+              line={line}
+              started={game.shift !== null}
+              shiftInProgress={game.shift_in_progress}
+              finished={finished}
+              pausing={pauseLine.isPending && pauseLine.variables?.lineId === line.line_id}
+              onTogglePause={(paused) => {
+                unlockAudio(soundOn)
+                playClick(soundOn)
+                pauseLine.mutate({ lineId: line.line_id, paused })
+              }}
+            />
+          ))}
+        </>
+      )}
     </>
   )
 }

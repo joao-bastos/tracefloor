@@ -10,7 +10,7 @@ import psycopg
 from psycopg.rows import DictRow, dict_row
 
 from sim.levels import LEVEL_ORDER, PLAYABLE_LEVELS, Level
-from sim.rules import clock_time
+from sim.rules import clock_time, plant_oee, plant_shift_stars, shift_stars
 
 type Connection = psycopg.Connection[DictRow]
 type Row = dict[str, Any]
@@ -114,8 +114,8 @@ def read_state(conn: Connection, game_id: str) -> Row:
     shift_in_progress = bool(last and last["status"] == "in_progress")
 
     lines = conn.execute(
-        """SELECT l.line_id, l.paused, m.oee, m.availability, m.performance, m.quality,
-                  m.scrap_rate, COALESCE(m.good_count, 0) AS produced
+        """SELECT l.line_id, l.paused, m.planned_time, m.oee, m.availability, m.performance,
+                  m.quality, m.scrap_rate, COALESCE(m.good_count, 0) AS produced
            FROM mes.lines l
            LEFT JOIN mes.shift_metrics m
                   ON m.game_id = l.game_id AND m.line_id = l.line_id AND m.shift_id = %s
@@ -131,8 +131,14 @@ def read_state(conn: Connection, game_id: str) -> Row:
            WHERE s.game_id = %s ORDER BY s.line_id, s.position""",
         (shift_id, game_id),
     ).fetchall()
+    oee_inputs: list[tuple[float | None, float | None]] = []
     for line in lines:
         line["stations"] = [s for s in stations if s["line_id"] == line["line_id"]]
+        line["stars"] = shift_stars(line["oee"], line["scrap_rate"])
+        oee_inputs.append((line["oee"], line.pop("planned_time", None)))
+
+    overall_oee = plant_oee(oee_inputs)
+    overall_stars = plant_shift_stars([line["stars"] for line in lines])
 
     incidents = conn.execute(
         """SELECT sub.incident_id, sub.shift_id, sub.symptom, sub.station_ids
@@ -168,6 +174,8 @@ def read_state(conn: Connection, game_id: str) -> Row:
         "shift_in_progress": shift_in_progress,
         "auto_replenish": game["auto_replenish"],
         "last_shift_id": shift_id,
+        "plant_oee": overall_oee,
+        "shift_stars": overall_stars,
         "lines": lines,
         "skus": [sku["sku_id"] for sku in skus],
         "open_incidents": incidents,
