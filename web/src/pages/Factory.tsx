@@ -9,6 +9,7 @@ import { FactoryDiorama } from '../components/FactoryDiorama'
 import { Incidents } from '../components/Incidents'
 import { LineCard } from '../components/LineCard'
 import { ShiftNote } from '../components/ShiftNote'
+import { detectSoundTransition } from '../lib/dioramaState'
 import { NO_VALUE } from '../lib/format'
 import { usePreferences } from '../lib/preferences'
 import { playAlert, playClick, playShiftComplete, unlockAudio } from '../lib/sound'
@@ -51,19 +52,10 @@ function Plant({ game }: { game: Game }) {
   >({ kind: 'shift' })
 
   const syncGame = (next: Game) => {
-    const prevAbnormal = new Set(
-      game.lines
-        .flatMap((line) => line.stations)
-        .filter((s) => s.status === 'alert' || s.status === 'stopped')
-        .map((s) => s.station_id),
-    )
-    const enteredAbnormal = next.lines
-      .flatMap((line) => line.stations)
-      .some((s) => (s.status === 'alert' || s.status === 'stopped') && !prevAbnormal.has(s.station_id))
-
-    if (enteredAbnormal) {
+    const cue = detectSoundTransition(game, next)
+    if (cue === 'alert') {
       playAlert(soundOn)
-    } else if (next.shifts_run > game.shifts_run) {
+    } else if (cue === 'shift') {
       playShiftComplete(soundOn)
     }
 

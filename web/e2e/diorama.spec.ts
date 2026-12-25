@@ -10,6 +10,11 @@ test('first visit opens in Diorama, switches to Plain view, dark theme, reduced 
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'light')
   await expect(page.locator('html')).toHaveAttribute('data-motion', 'system')
   await expect(page.getByTestId('entry-diorama')).toBeVisible()
+  // Finding 4 regression: Entry SVG uses clipPath for cookies and never clips celestial top
+  await expect(page.locator('[data-testid="entry-diorama"] svg clipPath')).toHaveCount(1)
+  const svgBox = await page.locator('[data-testid="entry-diorama"] svg').boundingBox()
+  const skyBox = await page.getByTestId('entry-sky-celestial').boundingBox()
+  expect(skyBox!.y).toBeGreaterThanOrEqual(svgBox!.y - 1)
   await expectGoodPage(page)
 
   // Switch to Dark theme, Reduced motion, Sound on -> verify attributes + WCAG AA
@@ -118,4 +123,35 @@ test('prefers-reduced-motion disables diorama animations cleanly', async ({ page
   await page.goto(`/games/${game_id}`)
   await expect(page.getByTestId('factory-diorama')).toBeVisible()
   await expectGoodPage(page)
+})
+
+test('review regression: static cues between shifts, maintenance SVG cue, and crescent moon path in dark T2', async ({
+  page,
+  request,
+}) => {
+  // Findings 1, 3, 5
+  const created = await request.post('/api/games', {
+    data: { level_id: 'film_lot_defect', seed: 42 },
+  })
+  const { game_id } = await created.json()
+
+  // Finding 3: maintenance cue rendered in SVG when station is under maintenance
+  await request.post(`/api/games/${game_id}/stations/L1-FLOW/maintenance`, {
+    data: { duration_minutes: 30 },
+  })
+  await request.post(`/api/games/${game_id}/ticks`, { data: { steps: 1 } })
+  await page.goto(`/games/${game_id}`)
+  await expect(page.locator('[data-testid="L1"] [data-station-cue="maintenance"]')).toHaveCount(1)
+
+  // Finding 1: after full shift 4 (shift_in_progress=false), smoke/lamp stay static (no animation classes)
+  for (let i = 0; i < 4; i++) {
+    await request.post(`/api/games/${game_id}/shifts`)
+  }
+  await page.reload()
+  await expect(page.locator('[data-testid="L1"] .diorama-smoke')).toHaveCount(0)
+  await expect(page.locator('[data-testid="L1"] .diorama-lamp')).toHaveCount(0)
+
+  // Finding 5: dark mode on T2 uses a true crescent moon <path> with no sky-t3 cutout circle
+  await page.getByRole('button', { name: 'Switch to dark theme' }).click()
+  await expect(page.getByTestId('sky-crescent-moon')).toHaveCount(1)
 })

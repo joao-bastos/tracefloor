@@ -121,3 +121,25 @@ export function shiftNoteKey(day: number, shift: Game['shift']): (typeof NOTE_KE
   const idx = Math.abs((day - 1) * 3 + shiftOffset) % NOTE_KEYS.length
   return NOTE_KEYS[idx]!
 }
+
+/**
+ * Determine which transition sound (if any) should fire between two Game snapshots (criterion 13).
+ * Fires 'alert' on ok/idle -> alert, ok/idle -> stopped, AND alert -> stopped escalation.
+ */
+export function detectSoundTransition(prev: Game, next: Game): 'alert' | 'shift' | null {
+  const prevStatus = new Map(
+    prev.lines.flatMap((line) => line.stations).map((s) => [s.station_id, s.status]),
+  )
+  const enteredOrEscalated = next.lines
+    .flatMap((line) => line.stations)
+    .some((s) => {
+      const before = prevStatus.get(s.station_id)
+      if (s.status === 'stopped' && before !== 'stopped') return true
+      if (s.status === 'alert' && before !== 'alert' && before !== 'stopped') return true
+      return false
+    })
+
+  if (enteredOrEscalated) return 'alert'
+  if (next.shifts_run > prev.shifts_run) return 'shift'
+  return null
+}

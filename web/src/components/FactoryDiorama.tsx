@@ -14,12 +14,26 @@ import { StarRating } from './StarRating'
 import { StationBox } from './StationBox'
 
 const FACTORS = ['availability', 'performance', 'quality'] as const
-const COOKIE_OFFSETS = [0, 38, 76, 114, 152, 190, 228, 266, 304, 342] as const
+const COOKIE_OFFSETS = [-40, 20, 80, 140, 200, 260, 320, 380, 440, 500, 560, 620] as const
 const LAMP_FILL = {
   stopped: 'var(--color-status-stopped)',
   alert: 'var(--color-status-alert)',
   none: 'var(--color-status-ok-bg)',
 } as const
+const HALTED_LAMP = {
+  starved: 'stopped',
+  maintenance: 'alert',
+  setup: 'alert',
+  stopped: 'stopped',
+  paused: 'none',
+  idle: 'none',
+  running: 'none',
+} as const
+
+function resolveLampKey(cue: ReturnType<typeof computeStationCue>): keyof typeof LAMP_FILL {
+  if (cue.lamp !== 'none') return cue.lamp
+  return cue.haltedKind ? HALTED_LAMP[cue.haltedKind] : 'none'
+}
 
 export function FactoryDiorama({
   game,
@@ -143,9 +157,11 @@ function DioramaLineCard({
   const { t, i18n } = useTranslation()
   const language = i18n.resolvedLanguage ?? 'en'
   const headingId = useId()
+  const beltClipId = useId()
   const visual = computeLineVisual(game, line)
   const bubble = selectLineIncident(line.line_id, game.open_incidents)
   const started = game.shift !== null
+  const animateCues = game.status !== 'finished' && game.shift_in_progress && !line.paused
   const beltClass = visual.beltRunning
     ? speed === '5x'
       ? 'diorama-belt-5x'
@@ -222,6 +238,11 @@ function DioramaLineCard({
           className="block h-28 w-full sm:h-32"
           preserveAspectRatio="xMidYMid meet"
         >
+          <defs>
+            <clipPath id={beltClipId}>
+              <rect x="30" y="64" width="660" height="44" />
+            </clipPath>
+          </defs>
           {/* Conveyor track */}
           <rect
             x="24"
@@ -244,31 +265,33 @@ function DioramaLineCard({
             className={beltClass}
           />
 
-          {/* Sandwich cookies moving along the belt when running */}
+          {/* Sandwich cookies moving along the full belt when running */}
           {visual.beltRunning && (
-            <g className={cookieClass}>
-              {COOKIE_OFFSETS.map((offset) => (
-                <g key={offset} transform={`translate(${54 + offset}, 72)`}>
-                  <rect
-                    x="0"
-                    y="0"
-                    width="22"
-                    height="11"
-                    rx="4"
-                    fill="var(--color-cookie)"
-                    stroke="var(--color-outline)"
-                    strokeWidth="2"
-                  />
-                  <line
-                    x1="3"
-                    y1="5.5"
-                    x2="19"
-                    y2="5.5"
-                    stroke="var(--color-cookie-cream)"
-                    strokeWidth="2.5"
-                  />
-                </g>
-              ))}
+            <g clipPath={`url(#${beltClipId})`}>
+              <g className={cookieClass}>
+                {COOKIE_OFFSETS.map((offset) => (
+                  <g key={offset} transform={`translate(${offset}, 72)`}>
+                    <rect
+                      x="0"
+                      y="0"
+                      width="22"
+                      height="11"
+                      rx="4"
+                      fill="var(--color-cookie)"
+                      stroke="var(--color-outline)"
+                      strokeWidth="2"
+                    />
+                    <line
+                      x1="3"
+                      y1="5.5"
+                      x2="19"
+                      y2="5.5"
+                      stroke="var(--color-cookie-cream)"
+                      strokeWidth="2.5"
+                    />
+                  </g>
+                ))}
+              </g>
             </g>
           )}
 
@@ -276,12 +299,13 @@ function DioramaLineCard({
           {line.stations.map((station, idx) => {
             const x = 80 + idx * 240
             const cue = computeStationCue(game, line, station)
-            const lampFill = LAMP_FILL[cue.lamp]
+            const lampKey = resolveLampKey(cue)
+            const lampFill = LAMP_FILL[lampKey]
             return (
               <g key={station.station_id} transform={`translate(${x}, 24)`}>
-                {/* Smoke puffs when stopped */}
+                {/* Smoke puffs when stopped (animated only during active shift, static when ended) */}
                 {cue.smoke && (
-                  <g className="diorama-smoke">
+                  <g className={animateCues ? 'diorama-smoke' : undefined}>
                     <circle
                       cx="40"
                       cy="-4"
@@ -298,6 +322,87 @@ function DioramaLineCard({
                       stroke="var(--color-outline)"
                       strokeWidth="2"
                     />
+                  </g>
+                )}
+                {/* Visual indicator for maintenance, setup, starved, or paused station (crit 8(3)) */}
+                {cue.haltedKind === 'maintenance' && (
+                  <g data-station-cue="maintenance" transform="translate(0, -14)">
+                    <rect
+                      x="18"
+                      y="0"
+                      width="44"
+                      height="16"
+                      rx="3"
+                      fill="var(--color-status-alert)"
+                      stroke="var(--color-outline)"
+                      strokeWidth="2"
+                    />
+                    <line
+                      x1="28"
+                      y1="8"
+                      x2="52"
+                      y2="8"
+                      stroke="var(--color-status-alert-on)"
+                      strokeWidth="3"
+                    />
+                    <circle cx="28" cy="8" r="3" fill="var(--color-status-alert-on)" />
+                    <circle cx="52" cy="8" r="3" fill="var(--color-status-alert-on)" />
+                  </g>
+                )}
+                {cue.haltedKind === 'setup' && (
+                  <g data-station-cue="setup" transform="translate(0, -14)">
+                    <rect
+                      x="22"
+                      y="0"
+                      width="36"
+                      height="16"
+                      rx="3"
+                      fill="var(--color-status-alert)"
+                      stroke="var(--color-outline)"
+                      strokeWidth="2"
+                    />
+                    <circle
+                      cx="40"
+                      cy="8"
+                      r="4.5"
+                      fill="none"
+                      stroke="var(--color-status-alert-on)"
+                      strokeWidth="2.5"
+                    />
+                  </g>
+                )}
+                {cue.haltedKind === 'starved' && (
+                  <g data-station-cue="starved" transform="translate(0, -14)">
+                    <polygon
+                      points="40,0 52,16 28,16"
+                      fill="var(--color-status-stopped)"
+                      stroke="var(--color-outline)"
+                      strokeWidth="2"
+                    />
+                    <line
+                      x1="40"
+                      y1="5"
+                      x2="40"
+                      y2="11"
+                      stroke="var(--color-status-stopped-on)"
+                      strokeWidth="2.5"
+                    />
+                  </g>
+                )}
+                {cue.haltedKind === 'paused' && (
+                  <g data-station-cue="paused" transform="translate(0, -14)">
+                    <rect
+                      x="26"
+                      y="0"
+                      width="28"
+                      height="16"
+                      rx="3"
+                      fill="var(--color-surface)"
+                      stroke="var(--color-outline)"
+                      strokeWidth="2"
+                    />
+                    <rect x="34" y="4" width="3.5" height="8" fill="var(--color-outline)" />
+                    <rect x="42.5" y="4" width="3.5" height="8" fill="var(--color-outline)" />
                   </g>
                 )}
                 {/* Machine silhouette by kind */}
@@ -368,7 +473,7 @@ function DioramaLineCard({
                     />
                   </>
                 )}
-                {/* Status lamp on top right of machine */}
+                {/* Status lamp on top right of machine (static when shift ended/paused) */}
                 <circle
                   cx="66"
                   cy="22"
@@ -376,7 +481,7 @@ function DioramaLineCard({
                   fill={lampFill}
                   stroke="var(--color-outline)"
                   strokeWidth="2.5"
-                  className={cue.lamp !== 'none' ? 'diorama-lamp' : undefined}
+                  className={animateCues && lampKey !== 'none' ? 'diorama-lamp' : undefined}
                 />
               </g>
             )
@@ -434,17 +539,14 @@ function SkyIcon({ shift, isNight }: { shift: Game['shift']; isNight: boolean })
   return (
     <svg viewBox="0 0 28 28" aria-hidden="true" className="size-6 shrink-0">
       {isNight || shift === 'T3' ? (
-        <g>
-          <circle
-            cx="14"
-            cy="14"
-            r="9"
-            fill="var(--color-window-lit)"
-            stroke="var(--color-outline)"
-            strokeWidth="2"
-          />
-          <circle cx="18" cy="11" r="7" fill="var(--color-sky-t3)" />
-        </g>
+        <path
+          data-testid="sky-crescent-moon"
+          d="M 16 5 A 9 9 0 1 0 22 20 A 7 7 0 1 1 16 5 Z"
+          fill="var(--color-window-lit)"
+          stroke="var(--color-outline)"
+          strokeWidth="2"
+          strokeLinejoin="round"
+        />
       ) : (
         <circle
           cx="14"

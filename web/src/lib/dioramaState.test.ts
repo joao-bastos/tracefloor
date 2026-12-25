@@ -3,6 +3,7 @@ import type { Game, Line, Station } from '../api/client'
 import {
   computeLineVisual,
   computeStationCue,
+  detectSoundTransition,
   selectLineIncident,
   shiftNoteKey,
 } from './dioramaState'
@@ -133,5 +134,37 @@ describe('dioramaState', () => {
     expect(shiftNoteKey(1, 'T2')).toBe('n1')
     expect(shiftNoteKey(2, 'T1')).toBe('n3')
     expect(shiftNoteKey(3, 'T1')).toBe('n0')
+  })
+
+  it('triggers alert sound on ok -> alert AND alert -> stopped, without repeating on steady stopped', () => {
+    const okGame = makeGame()
+    const alertGame = makeGame({
+      lines: [
+        makeLine('L1', {
+          stations: [
+            makeStation('L1-FORM'),
+            makeStation('L1-FLOW', { status: 'alert' }),
+            makeStation('L1-INSP'),
+          ],
+        }),
+        makeLine('L2'),
+      ],
+    })
+    const stoppedGame = makeGame({
+      lines: [
+        makeLine('L1', {
+          stations: [
+            makeStation('L1-FORM'),
+            makeStation('L1-FLOW', { status: 'stopped' }),
+            makeStation('L1-INSP'),
+          ],
+        }),
+        makeLine('L2'),
+      ],
+    })
+    expect(detectSoundTransition(okGame, alertGame)).toBe('alert')
+    expect(detectSoundTransition(alertGame, stoppedGame)).toBe('alert')
+    expect(detectSoundTransition(stoppedGame, stoppedGame)).toBeNull()
+    expect(detectSoundTransition(okGame, makeGame({ shifts_run: 1 }))).toBe('shift')
   })
 })
