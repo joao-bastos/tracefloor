@@ -152,6 +152,12 @@ def station_detail(store: GameStore, game_id: str, station_id: str) -> Row:
             ).fetchall()
         ]
 
+        current_shift_num = last["number"] if last else 0
+        raw_tuned = int(station["tuned_until_shift"] or 0)
+        active_tuned = (
+            raw_tuned if raw_tuned > 0 and raw_tuned >= max(1, current_shift_num) else None
+        )
+
         return {
             "game_id": game_id,
             "game_status": game["status"],
@@ -163,7 +169,7 @@ def station_detail(store: GameStore, game_id: str, station_id: str) -> Row:
             "downtime_min": sm["downtime_min"] if sm else 0,
             "symptom": sm["symptom"] if sm else None,
             "maintenance_remaining_min": station["maintenance_remaining_min"],
-            "tuned_until_shift": station["tuned_until_shift"],
+            "tuned_until_shift": active_tuned,
             "line_paused": station["line_paused"],
             "current_shift_id": shift_id,
             "oee": lm["oee"] if lm else None,

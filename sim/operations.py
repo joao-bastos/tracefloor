@@ -88,12 +88,12 @@ def receive_lot(
         else:
             if isinstance(quantity, bool) or not isinstance(quantity, (int, float)):
                 raise InvalidQuantity(quantity)
-            if not math.isfinite(quantity) or quantity <= 0:
+            if not math.isfinite(quantity) or quantity <= 0 or quantity >= 100_000_000:
                 raise InvalidQuantity(quantity)
             if material == "FILM" and float(quantity) != int(quantity):
                 raise InvalidQuantity(quantity)
             qty = Decimal(str(round(float(quantity), 4)))
-            if qty <= 0:
+            if qty <= 0 or qty >= Decimal("100000000"):
                 raise InvalidQuantity(quantity)
 
         max_order = conn.execute(

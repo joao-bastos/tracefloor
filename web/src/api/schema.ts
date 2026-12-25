@@ -814,7 +814,7 @@ export interface components {
             /** Maintenance Remaining Min */
             maintenance_remaining_min: number;
             /** Tuned Until Shift */
-            tuned_until_shift: number;
+            tuned_until_shift: number | null;
             /** Line Paused */
             line_paused: boolean;
             /** Current Shift Id */

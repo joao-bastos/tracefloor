@@ -135,7 +135,7 @@ function StationView({ detail }: { detail: StationDetailData }) {
                 })}
               </span>
             )}
-            {detail.tuned_until_shift !== null && (
+            {detail.tuned_until_shift !== null && detail.tuned_until_shift > 0 && (
               <span className="rounded-box border border-outline-soft bg-surface-sunken px-2 py-0.5 font-mono text-xs text-text-secondary">
                 {t('stationDetail.tunedUntil', { shift: detail.tuned_until_shift })}
               </span>

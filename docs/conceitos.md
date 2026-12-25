@@ -23,6 +23,8 @@ plano fica no plano de estudos, não aqui.
 | 10 | [O laço do agente e o uso de ferramentas](#10-o-laço-do-agente-e-o-uso-de-ferramentas) | `ai/triage.py`, `ai/tools.py` | plano da IA, critérios 8, 10 e 11 |
 | 11 | [Saída estruturada como contrato](#11-saída-estruturada-como-contrato) | `ai/dossier.py` | AD-004 |
 | 12 | [ID tipado como guardrail](#12-id-tipado-como-guardrail) | `ai/ids.py` | AD-009, AD-022 |
+| 13 | [Simulação contínua sem estado em memória](#13-simulação-contínua-sem-estado-em-memória) | `sim/engine.py`, `supabase/migrations/` | AD-026 |
+| 14 | [Telemetria imutável vs. apontamento humano](#14-telemetria-imutável-vs-apontamento-humano) | `sim/operations.py`, `mes.downtime_events` | AD-029 |
 
 Cada entrada segue o mesmo formato: **O que é**, **Como está no TraceFloor**, **Prova**, e
 **Por que importa para a IA**, quando importa.
@@ -283,3 +285,51 @@ conferir cada um.
 
 **Prova.** `test_an_invented_id_is_blocked`, em [tests/test_triage.py](../tests/test_triage.py), põe
 `LOT-FILM-0099` em cada lugar possível do dossiê.
+
+## 13. Simulação contínua sem estado em memória
+
+**O que é.** Numa API *stateless* (como funções serverless), cada requisição pode cair num servidor
+novo, sem memória da chamada anterior. Para simular o tempo correndo aos poucos (ticks de 15 min)
+sem depender de memória RAM, todo pedaço de estado em andamento precisa ir para o banco.
+
+**Como está no TraceFloor.**
+- O motor tem uma única função de tick de 15 minutos (`TICK_MINUTES = 15`, 32 ticks por turno de
+  480 min) em [sim/engine.py](../sim/engine.py), com gerador semeado por `(fase, semente, turno,
+  linha, tick)`.
+- O que atravessa um tick (parada ativa, setup em andamento, rolo de filme montado e tempo ideal
+  acumulado) fica persistido em `mes.lines` e `mes.shift_metrics`
+  ([20261225000000_mes_continuous.sql](../supabase/migrations/20261225000000_mes_continuous.sql),
+  AD-026). Assim, `32 × +15m`, `8 × +1h` e `1 × Rodar turno` produzem o mesmo resultado bit a bit.
+- Dentro de um único pedido, `_Shift` mantém um buffer em memória e grava em lote no `flush()`
+  dentro da mesma transação `FOR UPDATE`, unindo velocidade com atomicidade.
+
+**Prova.** `test_step_size_invariance_determinism`, em [tests/test_ticks.py](../tests/test_ticks.py),
+avança três partidas com a mesma semente em passos de 15 min, 1h e turno inteiro (inclusive entre
+processos com `PYTHONHASHSEED` diferentes) e compara todas as tabelas do MES.
+
+**Por que importa para a IA.** O agente vai investigar incidentes gerados tanto no modo turno a
+turno quanto no relógio contínuo do Sandbox 24h; a invariância por passo garante que os dados do
+MES não mudam conforme o ritmo em que o operador clicou.
+
+## 14. Telemetria imutável vs. apontamento humano
+
+**O que é.** Numa fábrica real (e num sistema auditável), o dado bruto que a máquina registrou nunca
+é apagado nem sobrescrito quando um humano interpreta o evento: o registro da máquina fica intacto
+e o apontamento humano vai para colunas próprias.
+
+**Como está no TraceFloor.**
+- `mes.downtime_events` mantém `class` (`planned`/`unplanned`) e `symptom` (ex.: `jam_seal`)
+  imutáveis como telemetria da máquina.
+- Quando o operador classifica uma parada na tela T2 Máquina (`PATCH /downtime/{event_id}` em
+  [sim/operations.py](../sim/operations.py)), o sistema grava apenas `operator_reason` (catálogo
+  fechado de 9 códigos), `operator_note` (até 200 caracteres) e `classified_at_shift`
+  ([20261225000200_mes_operations.sql](../supabase/migrations/20261225000200_mes_operations.sql),
+  AD-029).
+
+**Prova.** `test_classify_downtime_preserves_telemetry`, em
+[tests/test_operations.py](../tests/test_operations.py), classifica uma parada e confere que
+`symptom` e `class` permanecem idênticos ao registro original.
+
+**Por que importa para a IA.** Em cenários futuros de triagem, um operador pode apontar um motivo
+errado (ex.: marcar `mechanical_failure` num defeito de filme); como a telemetria não foi
+sobrescrita, o agente consegue confrontar o apontamento humano com os dados brutos da máquina.

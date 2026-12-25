@@ -284,7 +284,7 @@ def _validate_bom(bom: object) -> list[dict[str, Any]]:
         qty = item.get("quantity")
         if isinstance(qty, bool) or not isinstance(qty, (int, float)):
             raise InvalidBom(qty)
-        if not math.isfinite(qty) or qty <= 0:
+        if not math.isfinite(qty) or qty <= 0 or qty >= 1_000_000:
             raise InvalidBom(qty)
         if material == "FILM":
             if float(qty) != int(qty) or int(qty) < 1:
@@ -292,7 +292,7 @@ def _validate_bom(bom: object) -> list[dict[str, Any]]:
             dec_qty = Decimal(int(qty))
         else:
             dec_qty = Decimal(str(round(float(qty), 6)))
-            if dec_qty <= 0:
+            if dec_qty <= 0 or dec_qty >= Decimal("1000000"):
                 raise InvalidBom(qty)
         cleaned.append(
             {

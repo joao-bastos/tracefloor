@@ -40,7 +40,7 @@ UPDATE mes.shift_metrics
  WHERE ideal_run_time = 0 AND total_count > 0;
 
 ALTER TABLE mes.station_metrics
-    ADD COLUMN live_status text NOT NULL DEFAULT 'ok'
+    ADD COLUMN live_status text NOT NULL DEFAULT 'running'
         CHECK (live_status IN ('running', 'stopped', 'setup', 'paused', 'starved', 'maintenance', 'idle'));
 
 UPDATE mes.station_metrics

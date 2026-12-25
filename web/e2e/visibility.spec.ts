@@ -14,6 +14,7 @@ test('T2 station detail empty state, maintenance, pause, and T4 unconsumed lot +
   await page.getByTestId('L1-FLOW').click()
   await expect(page).toHaveURL(`${gameUrl}/stations/L1-FLOW`)
   await expect(page.getByText('No shifts recorded yet.').first()).toBeVisible()
+  await expect(page.getByText('Tuned until shift 0')).not.toBeVisible()
   await expectGoodPage(page)
 
   // Reload preserves T2

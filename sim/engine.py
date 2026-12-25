@@ -157,6 +157,13 @@ def _bom_per_pack(recipe: Row) -> dict[str, float]:
     }
 
 
+def _bom_film_rolls(recipe: Row) -> int:
+    for item in recipe["bom"]:
+        if item["material"] == "FILM":
+            return max(1, int(item["quantity"]))
+    return 1
+
+
 class _Shift:
     """One shift of one game, advanced 15 minutes at a time. Every row carries the game_id."""
 
@@ -497,6 +504,8 @@ class _Shift:
 
         # Strict precedence 1: operator pause freezes setup, maintenance and active stops (crit 26).
         if line["paused"]:
+            # Detach active_stop_event_id so resuming after pause opens a new non-overlapping event.
+            line["active_stop_event_id"] = None
             self._record_new_stop(
                 f"{line_id}-FORM", "planned", OPERATOR_PAUSE, tick_start, TICK_MINUTES
             )
@@ -535,6 +544,7 @@ class _Shift:
             None,
         )
         if maint_st is not None:
+            line["active_stop_event_id"] = None
             take = min(int(maint_st["maintenance_remaining_min"]), tick_end - tick_start)
             self._record_new_stop(
                 maint_st["station_id"], "planned", PLANNED_MAINTENANCE, tick_start, take
@@ -546,78 +556,13 @@ class _Shift:
             cursor = float(tick_start + take)
             last_ev_end = tick_start + take
 
-        # Mount a FILM roll for this shift if not yet mounted (only if time remains in tick).
-        film_lot_id = line["mounted_film_lot_id"]
-        if cursor < tick_end and (
-            film_lot_id is None or line["mounted_film_shift_id"] != self.shift_id
-        ):
-            film_lot_id = self._mount_film(line_id)
-
-        if cursor < tick_end and film_lot_id is None:
-            shortage_min = tick_end - int(cursor)
-            self._record_new_stop(
-                f"{line_id}-FORM", "unplanned", MATERIAL_SHORTAGE, int(cursor), shortage_min
-            )
-            self._accumulate_line_metrics(
-                line_id,
-                planned_delta=float(shortage_min),
-                run_delta=0.0,
-                ideal_delta=0.0,
-                total_delta=0,
-                good_delta=0,
-            )
-            self._update_station_metrics_for_line(
-                line_id,
-                tick_scrap=tick_scrap,
-                tick_unplanned_stations=set(),
-                paused=False,
-                maintenance_station=maintenance_station,
-                in_setup=False,
-                starved=True,
-                has_order_in_tick=True,
-            )
-            return
-
-        if cursor >= tick_end:
-            self._update_station_metrics_for_line(
-                line_id,
-                tick_scrap=tick_scrap,
-                tick_unplanned_stations=unplanned_stations,
-                paused=False,
-                maintenance_station=maintenance_station,
-                in_setup=False,
-                starved=False,
-                has_order_in_tick=True,
-            )
-            return
-
-        film_is_bad = (
-            self.level.defective_film_lot is not None
-            and film_lot_id == self.level.defective_film_lot
-        )
-        tuned_codes = {
-            code
-            for code in STATION_CODES
-            if self.stations[f"{line_id}-{code}"]["tuned_until_shift"] >= self.number
-        }
-        draw = _tick_draw(
-            self.level.level_id,
-            self.seed,
-            self.number,
-            line_id,
-            tick_index,
-            film_is_bad=film_is_bad,
-            is_sandbox=self.level.mode == "sandbox",
-            tuned_codes=tuned_codes,
-        )
-
         # Strict precedence 3: continue any active stop persisted from a previous tick.
         active_rem = int(line["active_stop_remaining_min"] or 0)
         active_station = line["active_stop_station_id"]
         active_event_id = line["active_stop_event_id"]
         active_class = line["active_stop_class"] or "unplanned"
         active_symptom = line["active_stop_symptom"]
-        if active_rem > 0 and active_station and active_symptom:
+        if cursor < tick_end and active_rem > 0 and active_station and active_symptom:
             start_min = int(cursor)
             take = min(active_rem, tick_end - start_min)
             if active_event_id:
@@ -639,7 +584,7 @@ class _Shift:
                     line, active_station, active_event_id, active_class, active_symptom, active_rem
                 )
 
-        # 2. Continue any active setup persisted from a previous tick.
+        # Strict precedence 4: continue any active setup persisted from a previous tick.
         if cursor < tick_end and int(line["setup_remaining_min"] or 0) > 0:
             start_min = max(last_ev_end, math.ceil(cursor))
             if start_min < tick_end:
@@ -655,7 +600,54 @@ class _Shift:
                     line["last_sku_id"] = line["setup_target_sku_id"]
                     line["setup_target_sku_id"] = None
 
-        # 3. Walk remaining tick continuously across order transitions, setup, and stops.
+        if cursor >= tick_end:
+            if unplanned_minutes_in_tick > 0:
+                self._accumulate_line_metrics(
+                    line_id,
+                    planned_delta=float(unplanned_minutes_in_tick),
+                    run_delta=0.0,
+                    ideal_delta=0.0,
+                    total_delta=0,
+                    good_delta=0,
+                )
+            self._update_station_metrics_for_line(
+                line_id,
+                tick_scrap=tick_scrap,
+                tick_unplanned_stations=unplanned_stations,
+                paused=False,
+                maintenance_station=maintenance_station,
+                in_setup=in_setup,
+                starved=False,
+                has_order_in_tick=True,
+            )
+            return
+
+        # Determine active or next FILM lot (without mutating stock yet) for defect draw.
+        mounted_lot_id = (
+            line["mounted_film_lot_id"] if line["mounted_film_shift_id"] == self.shift_id else None
+        )
+        candidate_film = mounted_lot_id or self._peek_film_lot(line_id)
+        film_is_bad = (
+            self.level.defective_film_lot is not None
+            and candidate_film == self.level.defective_film_lot
+        )
+        tuned_codes = {
+            code
+            for code in STATION_CODES
+            if self.stations[f"{line_id}-{code}"]["tuned_until_shift"] >= self.number
+        }
+        draw = _tick_draw(
+            self.level.level_id,
+            self.seed,
+            self.number,
+            line_id,
+            tick_index,
+            film_is_bad=film_is_bad,
+            is_sandbox=self.level.mode == "sandbox",
+            tuned_codes=tuned_codes,
+        )
+
+        # Strict precedence 5: walk remaining tick across setup, production/shortage, and stops.
         pending_stops = list(draw.stops) if int(line["active_stop_remaining_min"] or 0) == 0 else []
         stop_idx = 0
 
@@ -715,26 +707,37 @@ class _Shift:
                 ideal_rate = float(recipe["ideal_rate_ppm"])
                 packs_per_minute = ideal_rate * draw.speed
                 bom = _bom_per_pack(recipe)
+                film_rolls = _bom_film_rolls(recipe)
+                film_needed = (
+                    line["mounted_film_lot_id"] is None
+                    or line["mounted_film_shift_id"] != self.shift_id
+                )
                 wanted = order["quantity"] - order["produced"]
 
-                total = math.floor(seg_minutes * packs_per_minute)
-                scrap = _scrap_by_code(total, draw.scrap_rates)
-                good = max(0, total - sum(scrap.values()))
-                if good > wanted:
-                    good = wanted
-                    scrap = _scrap_by_code(good, draw.scrap_rates)
-                    total = good + sum(scrap.values())
+                if film_needed and not self._can_mount_film(film_rolls):
+                    starved = True
+                    total = 0
+                    scrap = dict.fromkeys(STATION_CODES, 0)
+                    good = 0
+                else:
+                    total = math.floor(seg_minutes * packs_per_minute)
+                    scrap = _scrap_by_code(total, draw.scrap_rates)
+                    good = max(0, total - sum(scrap.values()))
+                    if good > wanted:
+                        good = wanted
+                        scrap = _scrap_by_code(good, draw.scrap_rates)
+                        total = good + sum(scrap.values())
 
-                if total > 0:
-                    max_total = self._max_producible_packs(total, bom)
-                    if max_total < total:
-                        starved = True
-                        total = max_total
-                        scrap = _scrap_by_code(total, draw.scrap_rates)
-                        good = max(0, total - sum(scrap.values()))
-                        if good > wanted:
-                            good = wanted
-                            total = good + sum(scrap.values())
+                    if total > 0:
+                        max_total = self._max_producible_packs(total, bom)
+                        if max_total < total:
+                            starved = True
+                            total = max_total
+                            scrap = _scrap_by_code(total, draw.scrap_rates)
+                            good = max(0, total - sum(scrap.values()))
+                            if good > wanted:
+                                good = wanted
+                                total = good + sum(scrap.values())
 
                 run_used = total / packs_per_minute if total > 0 else 0.0
                 if good > 0:
@@ -744,8 +747,12 @@ class _Shift:
                     )
                     self.dirty_orders[order["order_id"]] = order
                     self._consume_order_materials(line_id, order["order_id"], total, bom)
-                    self._ensure_film_consumption_row(line_id, order["order_id"], film_lot_id)
-                    self.film_rebalance_targets.add((line_id, film_lot_id))
+                    if film_needed:
+                        self._mount_film(line_id, order["order_id"], film_rolls)
+                    else:
+                        film_lot_id = line["mounted_film_lot_id"]
+                        self._ensure_film_consumption_row(line_id, order["order_id"], film_lot_id)
+                        self.film_rebalance_targets.add((line_id, film_lot_id))
 
                 for code in STATION_CODES:
                     tick_scrap[code] += scrap.get(code, 0)
@@ -944,17 +951,85 @@ class _Shift:
                 unplanned_stop_in_tick=station_id in tick_unplanned_stations,
             )
 
-    def _mount_film(self, line_id: str) -> str | None:
-        lot = self._next_lot("FILM", line_id=line_id, min_qty=Decimal("1"))
-        if lot is None:
+    def _peek_film_lot(self, line_id: str) -> str | None:
+        alloc_id = self.allocations.get((line_id, "FILM"))
+        if alloc_id is not None:
+            for lot in self.lots:
+                if (
+                    lot["lot_id"] == alloc_id
+                    and lot["status"] in ("released", "in_use")
+                    and lot["remaining"] >= Decimal("1")
+                ):
+                    return lot["lot_id"]
+        for lot in self.lots:
+            if (
+                lot["material"] == "FILM"
+                and lot["status"] in ("released", "in_use")
+                and lot["remaining"] >= Decimal("1")
+            ):
+                return lot["lot_id"]
+        return None
+
+    def _can_mount_film(self, rolls_needed: int) -> bool:
+        if self.auto_replenish:
+            return True
+        avail = sum(
+            int(lot["remaining"])
+            for lot in self.lots
+            if lot["material"] == "FILM" and lot["status"] in ("released", "in_use")
+        )
+        return avail >= rolls_needed
+
+    def _mount_film(self, line_id: str, order_id: str, rolls_needed: int) -> str | None:
+        if not self._can_mount_film(rolls_needed):
             return None
-        lot["remaining"] -= Decimal("1")
-        lot["status"] = "in_use"
-        self.dirty_lots.add(lot["lot_id"])
+        remaining_need = rolls_needed
+        used_lots: list[Row] = []
+        while remaining_need > 0:
+            lot = self._next_lot("FILM", line_id=line_id, min_qty=Decimal("1"))
+            if lot is None:
+                return None
+            take = min(remaining_need, int(lot["remaining"]))
+            qty = Decimal(take)
+            lot["remaining"] -= qty
+            lot["status"] = "in_use"
+            self.dirty_lots.add(lot["lot_id"])
+            self._add_film_consumption(line_id, order_id, lot["lot_id"], qty)
+            self.film_rebalance_targets.add((line_id, lot["lot_id"]))
+            used_lots.append(lot)
+            remaining_need -= take
+
+        mounted = used_lots[-1]
         line = self.lines[line_id]
-        line["mounted_film_lot_id"] = lot["lot_id"]
+        line["mounted_film_lot_id"] = mounted["lot_id"]
         line["mounted_film_shift_id"] = self.shift_id
-        return lot["lot_id"]
+        for prev in used_lots[:-1]:
+            if prev["remaining"] == 0 and not any(
+                other["mounted_film_lot_id"] == prev["lot_id"] for other in self.lines.values()
+            ):
+                prev["status"] = "consumed"
+        return mounted["lot_id"]
+
+    def _add_film_consumption(
+        self, line_id: str, order_id: str, film_lot_id: str, quantity: Decimal
+    ) -> None:
+        key = (line_id, order_id, film_lot_id)
+        existing = self.consumptions.get(key)
+        if existing is not None:
+            existing["quantity"] += quantity
+            if existing not in self.new_consumptions:
+                self.dirty_consumptions.add(key)
+        else:
+            row = {
+                "number": self.next_consumption_num,
+                "line_id": line_id,
+                "order_id": order_id,
+                "lot_id": film_lot_id,
+                "quantity": quantity,
+            }
+            self.next_consumption_num += 1
+            self.consumptions[key] = row
+            self.new_consumptions.append(row)
 
     def _finalize_film_lot_if_empty(self, lot_id: str) -> None:
         still_mounted = self.conn.execute(
@@ -974,30 +1049,22 @@ class _Shift:
     def _ensure_film_consumption_row(self, line_id: str, order_id: str, film_lot_id: str) -> None:
         key = (line_id, order_id, film_lot_id)
         if key not in self.consumptions:
-            row = {
-                "number": self.next_consumption_num,
-                "line_id": line_id,
-                "order_id": order_id,
-                "lot_id": film_lot_id,
-                "quantity": Decimal("0.0000"),
-            }
-            self.next_consumption_num += 1
-            self.consumptions[key] = row
-            self.new_consumptions.append(row)
+            self._add_film_consumption(line_id, order_id, film_lot_id, Decimal("0.0000"))
 
     def _rebalance_film_consumption(self, line_id: str, film_lot_id: str) -> None:
-        """Distribute the mounted 1.0000 roll across orders produced under that specific roll."""
-        existing_rows = {
-            r["order_id"]: r["number"]
-            for r in self._all(
-                """SELECT order_id, number FROM mes.material_consumption
-                   WHERE game_id = %s AND shift_id = %s AND line_id = %s AND lot_id = %s""",
-                self.shift_id,
-                line_id,
-                film_lot_id,
-            )
-        }
-        if not existing_rows:
+        """Distribute mounted FILM rolls proportionally across orders produced under that lot."""
+        existing = self._all(
+            """SELECT order_id, number, quantity FROM mes.material_consumption
+               WHERE game_id = %s AND shift_id = %s AND line_id = %s AND lot_id = %s""",
+            self.shift_id,
+            line_id,
+            film_lot_id,
+        )
+        if not existing:
+            return
+        existing_rows = {r["order_id"]: r["number"] for r in existing}
+        total_film = sum((r["quantity"] for r in existing), Decimal("0.0000"))
+        if total_film <= 0:
             return
         rows = self._all(
             """SELECT c.order_id, SUM(c.quantity) AS weight
@@ -1013,10 +1080,14 @@ class _Shift:
         if not rows:
             return
         total_weight = sum(row["weight"] for row in rows)
-        roll = Decimal("1.0000")
+        remaining_film = total_film
         for idx, row in enumerate(rows, start=1):
-            share = roll if idx == len(rows) else _decimal(float(row["weight"] / total_weight))
-            roll -= share
+            share = (
+                remaining_film
+                if idx == len(rows)
+                else _decimal(float(total_film) * float(row["weight"] / total_weight))
+            )
+            remaining_film -= share
             self.conn.execute(
                 """UPDATE mes.material_consumption SET quantity = %s
                    WHERE game_id = %s AND number = %s""",
@@ -1215,7 +1286,14 @@ def _tick_draw(
             dur = shift_rng.randint(2, 6)
             off = shift_rng.randint(0, TICK_MINUTES - dur)
             if t_idx == tick_index:
-                stops.append(PlannedStop(t_idx, off, code, MINOR_SYMPTOM[code], dur))
+                if (
+                    code not in tuned
+                    or shift_random(
+                        level_id, seed, shift_number, line_id, tick_index, "tuned"
+                    ).random()
+                    < 0.3
+                ):
+                    stops.append(PlannedStop(t_idx, off, code, MINOR_SYMPTOM[code], dur))
         speed = tick_rng.uniform(0.95, 0.98)
         scrap_rates = {code: tick_rng.uniform(0.002, 0.006) for code in STATION_CODES}
 

@@ -218,7 +218,7 @@ class StationDetailOut(BaseModel):
     downtime_min: int
     symptom: str | None
     maintenance_remaining_min: int
-    tuned_until_shift: int
+    tuned_until_shift: int | None
     line_paused: bool
     current_shift_id: str | None
     oee: float | None
