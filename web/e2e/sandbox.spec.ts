@@ -24,9 +24,9 @@ test('start 24h sandbox, step ticks, play/pause, and finish shift', async ({ pag
   // Switch speed to 5x, press Play, observe clock advancing, then Pause.
   await page.getByRole('button', { name: '5x' }).click()
   await page.getByRole('button', { name: 'Play' }).click()
-  await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Pause', exact: true })).toBeVisible()
   await expect(page.getByText('07:15 · 75 / 480 min')).not.toBeVisible()
-  await page.getByRole('button', { name: 'Pause' }).click()
+  await page.getByRole('button', { name: 'Pause', exact: true }).click()
   await expect(page.getByRole('button', { name: 'Play' })).toBeVisible()
 
   await page.getByRole('button', { name: 'Finish shift' }).click()
