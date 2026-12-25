@@ -17,6 +17,7 @@
       "description": "Operação contínua sem limite de turnos, com paradas e refugo aleatórios por semente e virada automática de turno (T1, T2, T3).",
       "seed": "Semente (opcional)",
       "seedPlaceholder": "42",
+      "invalidSeed": "Digite um número inteiro maior ou igual a 0, ou deixe em branco.",
       "start": "Iniciar sandbox",
       "starting": "Iniciando…"
     }

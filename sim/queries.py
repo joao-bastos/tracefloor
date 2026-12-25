@@ -192,7 +192,8 @@ def lot_trace(store: GameStore, game_id: str, lot_id: str) -> Row:
         ).fetchone()
         lot_row = conn.execute(
             """SELECT lot_id, material, status, quantity, remaining, unit,
-                      (status IN ('released', 'in_use')) AS segregable
+                      (status IN ('released', 'in_use')) AS segregable,
+                      (status IN ('released', 'in_use') AND remaining > 0) AS allocatable
                FROM mes.material_lots WHERE game_id = %s AND lot_id = %s""",
             (game_id, lot_id),
         ).fetchone()

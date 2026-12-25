@@ -64,7 +64,7 @@ export function StationBox({
     >
       <Link
         to={`/games/${gameId}/stations/${station.station_id}`}
-        className={`flex min-w-0 flex-1 flex-col gap-2 rounded-box border-2 p-3 transition-shadow hover:shadow-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-outline ${box}`}
+        className={`flex min-w-0 flex-1 flex-col gap-2 rounded-box border-2 p-3 transition-shadow hover:shadow-pressed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus-ring ${box}`}
       >
         <div className="flex flex-wrap items-center justify-between gap-2">
           <span className="id-tag">{station.station_id}</span>

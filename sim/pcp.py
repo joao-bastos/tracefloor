@@ -120,7 +120,8 @@ def list_lots(store: GameStore, game_id: str) -> list[Row]:
     with store.read(game_id) as conn:
         rows = conn.execute(
             """SELECT lot_id, material, status, quantity, remaining, unit, received_order,
-                      (status IN ('released', 'in_use')) AS segregable
+                      (status IN ('released', 'in_use')) AS segregable,
+                      (status IN ('released', 'in_use') AND remaining > 0) AS allocatable
                FROM mes.material_lots
                WHERE game_id = %s ORDER BY received_order""",
             (game_id,),

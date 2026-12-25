@@ -379,7 +379,8 @@ def classify_downtime(
 def _read_lot(conn: Connection, game_id: str, lot_id: str) -> Row:
     lot = conn.execute(
         """SELECT lot_id, material, status, quantity, remaining, unit,
-                  (status IN ('released', 'in_use')) AS segregable
+                  (status IN ('released', 'in_use')) AS segregable,
+                  (status IN ('released', 'in_use') AND remaining > 0) AS allocatable
            FROM mes.material_lots WHERE game_id = %s AND lot_id = %s""",
         (game_id, lot_id),
     ).fetchone()

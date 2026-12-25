@@ -314,3 +314,57 @@ def test_finding_8_numeric_overflow_returns_422_not_500(client: TestClient):
     )
     assert r_sku.status_code == 422
     assert r_sku.json()["error"]["code"] == "invalid_bom"
+
+
+def test_polish_allocatable_flag_and_consumed_allocation_cleanup(
+    client: TestClient, store: GameStore
+):
+    """Consumed lots clear line_lot_allocations and expose allocatable=False from sim/."""
+    game_id = client.post("/api/games", json={"level_id": "sandbox", "seed": 42}).json()["game_id"]
+    lot = client.post(f"/api/games/{game_id}/lots", json={"material": "FILM", "quantity": 1}).json()
+    assert lot["allocatable"] is True
+
+    assert (
+        client.put(
+            f"/api/games/{game_id}/lines/L1/lots/FILM", json={"lot_id": lot["lot_id"]}
+        ).status_code
+        == 200
+    )
+    assert client.post(f"/api/games/{game_id}/shifts").status_code == 200
+
+    lots = client.get(f"/api/games/{game_id}/lots").json()
+    updated = next(item for item in lots if item["lot_id"] == lot["lot_id"])
+    assert updated["status"] == "consumed"
+    assert updated["allocatable"] is False
+    assert updated["allocated_lines"] == []
+
+
+def test_polish_setup_cleared_when_reordered_back_to_last_sku(client: TestClient, store: GameStore):
+    """If an in-progress changeover setup is invalidated by reordering to last_sku_id, clear it."""
+    game_id = client.post("/api/games", json={"level_id": "sandbox", "seed": 1}).json()["game_id"]
+    # Make SKU-MOR setup 30 min so it spans multiple ticks.
+    assert (
+        client.patch(f"/api/games/{game_id}/skus/SKU-MOR", json={"setup_minutes": 30}).status_code
+        == 200
+    )
+
+    # Simulate an in-progress setup for SKU-MOR while PO-0001 (SKU-CHOC) is next on L1.
+    with store.write(game_id) as (conn, _):
+        conn.execute(
+            """UPDATE mes.lines
+                  SET last_sku_id = 'SKU-CHOC',
+                      setup_target_sku_id = 'SKU-MOR',
+                      setup_remaining_min = 15
+                WHERE game_id = %s AND line_id = 'L1'""",
+            (game_id,),
+        )
+    # PO-0001 matches last_sku_id, so the next tick clears the stale setup and produces.
+    assert client.post(f"/api/games/{game_id}/ticks", json={"steps": 1}).status_code == 200
+    with store.read(game_id) as conn:
+        line = conn.execute(
+            """SELECT setup_remaining_min, setup_target_sku_id
+               FROM mes.lines WHERE game_id = %s AND line_id = 'L1'""",
+            (game_id,),
+        ).fetchone()
+    assert line["setup_remaining_min"] == 0
+    assert line["setup_target_sku_id"] is None
