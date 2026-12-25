@@ -1,5 +1,9 @@
 import { expect, test } from '@playwright/test'
-import { expectGoodPage } from './helpers'
+import { expectGoodPage, usePlainView } from './helpers'
+
+test.beforeEach(async ({ page }) => {
+  await usePlainView(page)
+})
 
 test('start 24h sandbox, step ticks, play/pause, and finish shift', async ({ page }) => {
   // criteria 11, 12

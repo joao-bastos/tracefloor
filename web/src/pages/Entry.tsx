@@ -4,11 +4,14 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { useNavigate } from 'react-router'
 import { api, type Level } from '../api/client'
+import { EntryDioramaBanner } from '../components/EntryDioramaBanner'
 import { ErrorBanner } from '../components/ErrorBanner'
+import { usePreferences } from '../lib/preferences'
 
 export function Entry() {
   const { t } = useTranslation()
   const navigate = useNavigate()
+  const { view } = usePreferences()
   const [sandboxSeed, setSandboxSeed] = useState('')
   const [seedError, setSeedError] = useState(false)
   const levels = useQuery({ queryKey: ['levels'], queryFn: api.levels })
@@ -36,6 +39,7 @@ export function Entry() {
 
   return (
     <main className="mx-auto grid max-w-7xl gap-6 px-4 py-6 md:px-6">
+      {view === 'diorama' && <EntryDioramaBanner />}
       <div>
         <h1 className="text-[1.625rem] leading-tight md:text-[2rem]">{t('entry.title')}</h1>
         <p className="mt-1 text-text-secondary">{t('entry.intro')}</p>

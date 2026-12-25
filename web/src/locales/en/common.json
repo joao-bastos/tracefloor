@@ -319,5 +319,50 @@
     "noDowntime": "No downtime events recorded in the shifts where this lot was used.",
     "incidentsTitle": "Related incidents",
     "noIncidents": "No incidents recorded in the shifts where this lot was used."
+  },
+  "prefs": {
+    "viewLabel": "Display mode",
+    "view": {
+      "diorama": "Diorama",
+      "plain": "Plain view"
+    },
+    "theme": {
+      "switchDark": "Switch to dark theme",
+      "switchLight": "Switch to light theme"
+    },
+    "motion": {
+      "reduce": "Reduce motion",
+      "enable": "Enable animations"
+    },
+    "sound": {
+      "turnOn": "Turn sound on",
+      "turnOff": "Mute sound"
+    }
+  },
+  "diorama": {
+    "entryAlt": "Illustrated biscuit factory diorama on a green hill",
+    "sceneAlt": "Animated TraceFloor cookie factory diorama",
+    "sky": {
+      "T1": "Morning shift",
+      "T2": "Afternoon shift",
+      "T3": "Night shift",
+      "idle": "Factory ready"
+    },
+    "stars": {
+      "label": "{{stars}} of 3 stars",
+      "plantSummary": "Plant OEE {{oee}}",
+      "lineSummary": "OEE {{oee}}"
+    },
+    "note": {
+      "title": "Shift note",
+      "n0": "Oven warm, belts aligned, coffee pot full.",
+      "n1": "Check wrapper tension before the next flavor swap.",
+      "n2": "Clean floor, steady pace, zero loose trays.",
+      "n3": "Night crew rule: log every stop clearly before handover.",
+      "n4": "Fresh dough batch ready on the forming hopper.",
+      "n5": "Keep an eye on seal temperature during long runs."
+    },
+    "moreIncidents": "+{{count}} more",
+    "lineTabs": "Production lines"
   }
 }

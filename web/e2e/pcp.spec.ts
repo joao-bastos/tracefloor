@@ -1,5 +1,9 @@
 import { expect, test, type Page } from '@playwright/test'
-import { expectGoodPage, runShifts, startLevel } from './helpers'
+import { expectGoodPage, runShifts, startLevel, usePlainView } from './helpers'
+
+test.beforeEach(async ({ page }) => {
+  await usePlainView(page)
+})
 
 /** A lot is a table row on a desktop and a list item on a phone: take the one on screen. */
 const lot = (page: Page, lotId: string) => page.getByTestId(lotId).filter({ visible: true })

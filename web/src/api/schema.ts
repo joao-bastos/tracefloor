@@ -504,6 +504,16 @@ export interface components {
             auto_replenish: boolean;
             /** Last Shift Id */
             last_shift_id: string | null;
+            /**
+             * Plant Oee
+             * @description Plant-wide OEE weighted by planned_time across active lines
+             */
+            plant_oee?: number | null;
+            /**
+             * Shift Stars
+             * @description Half-up mean of active line stars (1-3); null when no line ran
+             */
+            shift_stars?: number | null;
             /** Lines */
             lines: components["schemas"]["LineOut"][];
             /**
@@ -591,6 +601,11 @@ export interface components {
              * @description Good packs made in the current or last shift
              */
             produced: number;
+            /**
+             * Stars
+             * @description 1-3 shift stars from OEE and scrap; null when idle
+             */
+            stars?: number | null;
             /** Stations */
             stations: components["schemas"]["StationOut"][];
         };

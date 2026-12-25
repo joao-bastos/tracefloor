@@ -3,7 +3,9 @@
 Every threshold and formula the game shows comes from this file.
 """
 
+import math
 from collections import Counter
+from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Literal
 
@@ -128,6 +130,39 @@ def dominant_symptom(events: list[Downtime]) -> str:
     if not minutes:
         return HIGH_SCRAP
     return min(minutes, key=lambda symptom: (-minutes[symptom], symptom))
+
+
+def shift_stars(oee: float | None, scrap_rate: float | None) -> int | None:
+    """1 to 3 stars for one line's shift metrics (AD-031); None when the line has no OEE."""
+    if oee is None:
+        return None
+    if oee >= 0.85 and (scrap_rate is None or scrap_rate < 0.02):
+        return 3
+    if oee >= 0.70 and (scrap_rate is None or scrap_rate < 0.04):
+        return 2
+    return 1
+
+
+def plant_shift_stars(stars_list: Sequence[int | None]) -> int | None:
+    """Deterministic half-up average of active line stars (AD-031, no banker's rounding)."""
+    active = [s for s in stars_list if s is not None]
+    if not active:
+        return None
+    return math.floor(sum(active) / len(active) + 0.5)
+
+
+def plant_oee(lines_metrics: Sequence[tuple[float | None, float | None]]) -> float | None:
+    """Plant-wide OEE weighted by planned_time across active lines (AD-031)."""
+    weighted_sum = 0.0
+    total_weight = 0.0
+    for oee, planned_time in lines_metrics:
+        if oee is None or planned_time is None or planned_time <= 0:
+            continue
+        weighted_sum += oee * planned_time
+        total_weight += planned_time
+    if total_weight <= 0:
+        return None
+    return round(weighted_sum / total_weight, 4)
 
 
 def _round(value: float | None) -> float | None:

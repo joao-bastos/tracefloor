@@ -1,5 +1,9 @@
 import { expect, test } from '@playwright/test'
-import { expectGoodPage } from './helpers'
+import { expectGoodPage, usePlainView } from './helpers'
+
+test.beforeEach(async ({ page }) => {
+  await usePlainView(page)
+})
 
 test('T2 station detail empty state, maintenance, pause, and T4 unconsumed lot + 404s', async ({
   page,

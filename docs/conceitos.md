@@ -25,6 +25,7 @@ plano fica no plano de estudos, não aqui.
 | 12 | [ID tipado como guardrail](#12-id-tipado-como-guardrail) | `ai/ids.py` | AD-009, AD-022 |
 | 13 | [Simulação contínua sem estado em memória](#13-simulação-contínua-sem-estado-em-memória) | `sim/engine.py`, `supabase/migrations/` | AD-026 |
 | 14 | [Telemetria imutável vs. apontamento humano](#14-telemetria-imutável-vs-apontamento-humano) | `sim/operations.py`, `mes.downtime_events` | AD-029 |
+| 15 | [Tokens semânticos e visualização intercambiável](#15-tokens-semânticos-e-visualização-intercambiável) | `web/src/styles/theme.css`, `web/src/lib/preferences.tsx`, `FactoryDiorama.tsx` | AD-030, AD-031 |
 
 Cada entrada segue o mesmo formato: **O que é**, **Como está no TraceFloor**, **Prova**, e
 **Por que importa para a IA**, quando importa.
@@ -333,3 +334,27 @@ e o apontamento humano vai para colunas próprias.
 **Por que importa para a IA.** Em cenários futuros de triagem, um operador pode apontar um motivo
 errado (ex.: marcar `mechanical_failure` num defeito de filme); como a telemetria não foi
 sobrescrita, o agente consegue confrontar o apontamento humano com os dados brutos da máquina.
+
+## 15. Tokens semânticos e visualização intercambiável
+
+**O que é.** Quando toda cor mora em variáveis com significado (*tokens semânticos*, como
+`surface`, `action-primary-on`, `sky-t1`) e nenhuma regra de negócio vive nos componentes visuais,
+dá para trocar tema (claro/escuro) e estilo inteiro (Diorama/Modo simples) sem duplicar rotas,
+chamadas de API nem lógica.
+
+**Como está no TraceFloor.**
+- Todas as cores do tema claro, do tema escuro (`:root[data-theme='dark']`) e do diorama vivem
+  exclusivamente em [web/src/styles/theme.css](../web/src/styles/theme.css) e são documentadas em
+  [web/DESIGN.md](../web/DESIGN.md) (AD-030). O script `check:theme` falha o build se qualquer cor
+  hex aparecer fora desse arquivo.
+- A maquete SVG animada ([FactoryDiorama.tsx](../web/src/components/FactoryDiorama.tsx)) e o Modo
+  simples ([LineCard.tsx](../web/src/components/LineCard.tsx)) consomem exatamente o mesmo
+  `GameOut`, incluindo `stars` e `plant_oee` calculados em [sim/rules.py](../sim/rules.py) (AD-031).
+- Animações CSS respeitam tanto `prefers-reduced-motion` do sistema quanto `data-motion="reduced"`
+  no `<html>`, e os efeitos sonoros usam Web Audio API nativa mudo por padrão
+  ([sound.ts](../web/src/lib/sound.ts)).
+
+**Prova.** [web/e2e/diorama.spec.ts](../web/e2e/diorama.spec.ts) alterna Diorama ↔ Modo simples e
+Claro ↔ Escuro em desktop (`1440 px`) e mobile (`390 px`), `en` e `pt-BR`, validando contraste WCAG
+AA com `@axe-core/playwright`; [web/src/lib/dioramaState.test.ts](../web/src/lib/dioramaState.test.ts)
+e [tests/test_rules.py](../tests/test_rules.py) provam o estado visual da esteira e as estrelas.

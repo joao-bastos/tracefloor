@@ -46,6 +46,9 @@ class LineOut(BaseModel):
     quality: float | None
     scrap_rate: float | None
     produced: int = Field(description="Good packs made in the current or last shift")
+    stars: int | None = Field(
+        default=None, description="1-3 shift stars from OEE and scrap; null when idle"
+    )
     stations: list[StationOut]
 
 
@@ -71,6 +74,12 @@ class GameOut(BaseModel):
     shift_in_progress: bool
     auto_replenish: bool
     last_shift_id: str | None
+    plant_oee: float | None = Field(
+        default=None, description="Plant-wide OEE weighted by planned_time across active lines"
+    )
+    shift_stars: int | None = Field(
+        default=None, description="Half-up mean of active line stars (1-3); null when no line ran"
+    )
     lines: list[LineOut]
     skus: list[str] = Field(description="The SKUs an order can make")
     open_incidents: list[IncidentOut]
